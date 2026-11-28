@@ -183,6 +183,14 @@ static Node *_find_node(const Variant &p_path, String &r_error, bool p_read_only
 	return node;
 }
 
+Node *find_node(const Variant &p_path, String &r_error, bool p_read_only) {
+	return _find_node(p_path, r_error, p_read_only);
+}
+
+bool is_in_scene(const Node *p_root, const Node *p_node) {
+	return _is_in_scene(p_root, p_node);
+}
+
 static Node *_instantiate_node(const String &p_type, String &r_error) {
 	if (p_type.is_empty()) {
 		r_error = "Missing the node type, such as \"Node3D\".";

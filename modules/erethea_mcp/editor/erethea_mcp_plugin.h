@@ -31,7 +31,9 @@
 #pragma once
 
 #include "../erethea_mcp_server.h"
+#include "erethea_mcp_animation_tools.h"
 
+#include "core/io/image.h"
 #include "core/os/mutex.h"
 #include "core/os/process_id.h"
 #include "core/templates/hash_map.h"
@@ -92,7 +94,13 @@ private:
 		int frames_left = 0;
 		// Where the 3D view's camera was put, for the answer.
 		String camera;
+		// A character in an animation's pose, one image for each second.
+		EretheaMcpAnimationTools::AnimationPose pose;
+		LocalVector<double> pose_times;
+		String pose_description;
+		Vector<Ref<Image>> images;
 	};
+	static constexpr int MAX_POSE_SCREENSHOTS = 8;
 	LocalVector<PendingScreenshot> screenshots;
 
 	// A game run by run_test, until it exits.

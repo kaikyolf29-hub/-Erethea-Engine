@@ -17,6 +17,7 @@ import argparse
 import base64
 import http.client
 import json
+import math
 import os
 import shutil
 import struct
@@ -55,6 +56,7 @@ EXPECTED_TOOLS = {
     "run_script",
     "undo",
     "redo",
+    "create_animation",
 }
 
 # run_script: lines of code, run in the editor with the scene being edited.
@@ -387,6 +389,406 @@ def find_type(tree, type_name):
         if found:
             return found
     return None
+
+
+# A small humanoid with the Fornalha's bone names: name, parent, translation
+# from the parent and rest rotation (x, y, z, w). It stands in a T pose, faces
+# +Z, and its left is +X. The left upper arm's rest is turned as model
+# programs turn bones (its Y along the arm), the right one's isn't.
+HUMANOID_BONES = [
+    ("Root", None, (0, 0, 0), (0, 0, 0, 1)),
+    ("pelvis", "Root", (0, 1.0, 0), (0, 0, 0, 1)),
+    ("spine_01", "pelvis", (0, 0.15, 0), (0, 0, 0, 1)),
+    ("neck_01", "spine_01", (0, 0.35, 0), (0, 0, 0, 1)),
+    ("head", "neck_01", (0, 0.1, 0), (0, 0, 0, 1)),
+    ("clavicle_l", "spine_01", (0.05, 0.3, 0), (0, 0, 0, 1)),
+    ("upperarm_l", "clavicle_l", (0.15, 0, 0), (0, 0, -0.7071068, 0.7071068)),
+    ("lowerarm_l", "upperarm_l", (0, 0.3, 0), (0, 0, 0, 1)),
+    ("hand_l", "lowerarm_l", (0, 0.25, 0), (0, 0, 0, 1)),
+    ("clavicle_r", "spine_01", (-0.05, 0.3, 0), (0, 0, 0, 1)),
+    ("upperarm_r", "clavicle_r", (-0.15, 0, 0), (0, 0, 0, 1)),
+    ("lowerarm_r", "upperarm_r", (-0.3, 0, 0), (0, 0, 0, 1)),
+    ("hand_r", "lowerarm_r", (-0.25, 0, 0), (0, 0, 0, 1)),
+    ("thigh_l", "pelvis", (0.1, -0.05, 0), (0, 0, 0, 1)),
+    ("calf_l", "thigh_l", (0, -0.45, 0), (0, 0, 0, 1)),
+    ("foot_l", "calf_l", (0, -0.42, 0), (0, 0, 0, 1)),
+    ("thigh_r", "pelvis", (-0.1, -0.05, 0), (0, 0, 0, 1)),
+    ("calf_r", "thigh_r", (0, -0.45, 0), (0, 0, 0, 1)),
+    ("foot_r", "calf_r", (0, -0.42, 0), (0, 0, 0, 1)),
+]
+
+
+def quat_multiply(a, b):
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (
+        aw * bx + ax * bw + ay * bz - az * by,
+        aw * by - ax * bz + ay * bw + az * bx,
+        aw * bz + ax * by - ay * bx + az * bw,
+        aw * bw - ax * bx - ay * by - az * bz,
+    )
+
+
+def quat_rotate(q, v):
+    x, y, z, w = q
+    turned = quat_multiply(quat_multiply(q, (v[0], v[1], v[2], 0)), (-x, -y, -z, w))
+    return turned[:3]
+
+
+def add(a, b):
+    return tuple(a[i] + b[i] for i in range(3))
+
+
+def normalized(v):
+    length = sum(c * c for c in v) ** 0.5
+    return tuple(c / length for c in v)
+
+
+def humanoid_globals():
+    """Global place and rotation of each bone at rest."""
+    places = {}
+    for name, parent, translation, rotation in HUMANOID_BONES:
+        if parent is None:
+            places[name] = (translation, rotation)
+        else:
+            parent_place, parent_rotation = places[parent]
+            places[name] = (
+                add(parent_place, quat_rotate(parent_rotation, translation)),
+                quat_multiply(parent_rotation, rotation),
+            )
+    return places
+
+
+def write_humanoid_gltf(path):
+    """The humanoid, with a wide quad on each arm bone, on the spine and on the
+    legs, bound to them, so that screenshots show where the arms are, and an
+    idle animation, parado, so that it has an AnimationPlayer."""
+    places = humanoid_globals()
+    names = [bone[0] for bone in HUMANOID_BONES]
+    positions = []
+    joints = []
+    for bone, child in [
+        ("upperarm_l", "lowerarm_l"),
+        ("lowerarm_l", "hand_l"),
+        ("upperarm_r", "lowerarm_r"),
+        ("lowerarm_r", "hand_r"),
+        ("spine_01", "neck_01"),
+        ("thigh_l", "foot_l"),
+        ("thigh_r", "foot_r"),
+    ]:
+        start, end = places[bone][0], places[child][0]
+        along = normalized(tuple(end[i] - start[i] for i in range(3)))
+        # Across the bone, in the plane that faces the front (+Z).
+        across = (-along[1] * 0.08, along[0] * 0.08, 0)
+        corners = [
+            add(start, across),
+            add(start, tuple(-c for c in across)),
+            add(end, across),
+            add(end, tuple(-c for c in across)),
+        ]
+        for a, b, c in [(0, 1, 2), (2, 1, 3)]:
+            positions += [corners[a], corners[b], corners[c]]
+            joints += [names.index(bone)] * 3
+    count = len(positions)
+    inverse_binds = []
+    for name in names:
+        place, rotation = places[name]
+        x, y, z, w = rotation
+        # Rotation matrix (columns) of the inverse: the transpose.
+        matrix = [
+            [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+        ]
+        inverse = [[matrix[j][i] for j in range(3)] for i in range(3)]
+        moved = [-sum(inverse[i][j] * place[j] for j in range(3)) for i in range(3)]
+        inverse_binds += [inverse[0][0], inverse[1][0], inverse[2][0], 0]
+        inverse_binds += [inverse[0][1], inverse[1][1], inverse[2][1], 0]
+        inverse_binds += [inverse[0][2], inverse[1][2], inverse[2][2], 0]
+        inverse_binds += [moved[0], moved[1], moved[2], 1]
+    data = b"".join([
+        b"".join(struct.pack("<3f", *p) for p in positions),
+        b"".join(struct.pack("<4B", j, 0, 0, 0) for j in joints),
+        struct.pack(f"<{count * 4}f", *([1, 0, 0, 0] * count)),
+        struct.pack(f"<{len(inverse_binds)}f", *inverse_binds),
+        struct.pack("<2f", 0, 1),  # Times of the idle animation.
+        struct.pack("<6f", 0, 1, 0, 0, 1.02, 0),  # The hips breathe.
+    ])
+    sizes = [count * 12, count * 4, count * 16, len(inverse_binds) * 4, 8, 24]
+    views = []
+    offset = 0
+    for size in sizes:
+        views.append({"buffer": 0, "byteOffset": offset, "byteLength": size})
+        offset += size
+    nodes = [{"name": "Hero", "children": [1, len(names) + 1]}]
+    for name, parent, translation, rotation in HUMANOID_BONES:
+        node = {"name": name, "translation": list(translation), "rotation": list(rotation)}
+        children = [names.index(other[0]) + 1 for other in HUMANOID_BONES if other[1] == name]
+        if children:
+            node["children"] = children
+        nodes.append(node)
+    nodes.append({"name": "Body", "mesh": 0, "skin": 0})
+    low = [min(p[i] for p in positions) for i in range(3)]
+    high = [max(p[i] for p in positions) for i in range(3)]
+    model = {
+        "asset": {"version": "2.0"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": nodes,
+        "skins": [{"joints": list(range(1, len(names) + 1)), "inverseBindMatrices": 3, "skeleton": 1}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2}}]}],
+        "animations": [
+            {
+                "name": "parado",
+                "channels": [{"sampler": 0, "target": {"node": names.index("pelvis") + 1, "path": "translation"}}],
+                "samplers": [{"input": 4, "output": 5}],
+            }
+        ],
+        "buffers": [
+            {"byteLength": len(data), "uri": "data:application/octet-stream;base64," + base64.b64encode(data).decode()}
+        ],
+        "bufferViews": views,
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": count, "type": "VEC3", "min": low, "max": high},
+            {"bufferView": 1, "componentType": 5121, "count": count, "type": "VEC4"},
+            {"bufferView": 2, "componentType": 5126, "count": count, "type": "VEC4"},
+            {"bufferView": 3, "componentType": 5126, "count": len(names), "type": "MAT4"},
+            {"bufferView": 4, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [1]},
+            {"bufferView": 5, "componentType": 5126, "count": 2, "type": "VEC3"},
+        ],
+    }
+    path.write_text(json.dumps(model, indent=1), encoding="utf-8")
+
+
+def read_glb(path):
+    """The JSON and the binary chunk of a .glb file."""
+    data = path.read_bytes()
+    magic, _, length = struct.unpack_from("<III", data, 0)
+    check(magic == 0x46546C67, f"{path.name} is a binary glTF")
+    offset = 12
+    model = None
+    binary = b""
+    while offset < length:
+        chunk_length, chunk_type = struct.unpack_from("<II", data, offset)
+        body = data[offset + 8 : offset + 8 + chunk_length]
+        if chunk_type == 0x4E4F534A:
+            model = json.loads(body)
+        elif chunk_type == 0x004E4942:
+            binary = body
+        offset += 8 + chunk_length
+    return model, binary
+
+
+def accessor_values(model, binary, index):
+    accessor = model["accessors"][index]
+    view = model["bufferViews"][accessor["bufferView"]]
+    size = {"SCALAR": 1, "VEC3": 3, "VEC4": 4}[accessor["type"]]
+    if accessor["componentType"] != 5126:
+        raise Failure(f"accessor {index} of the clip isn't in floats")
+    start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+    stride = view.get("byteStride", 4 * size)
+    return [struct.unpack_from(f"<{size}f", binary, start + i * stride) for i in range(accessor["count"])]
+
+
+def clip_places(model, binary, seconds):
+    """Global place of each node of a glTF clip at a time of its animation."""
+    animated = {}
+    animation = model["animations"][0]
+    for channel in animation["channels"]:
+        sampler = animation["samplers"][channel["sampler"]]
+        times = accessor_values(model, binary, sampler["input"])
+        values = accessor_values(model, binary, sampler["output"])
+        frame = min(range(len(times)), key=lambda i: abs(times[i][0] - seconds))
+        animated[(channel["target"]["node"], channel["target"]["path"])] = values[frame]
+    parents = {}
+    for index, node in enumerate(model["nodes"]):
+        for child in node.get("children", []):
+            parents[child] = index
+    places = {}
+
+    def place_of(index):
+        if index in places:
+            return places[index]
+        node = model["nodes"][index]
+        translation = animated.get((index, "translation"), node.get("translation", (0, 0, 0)))
+        rotation = animated.get((index, "rotation"), node.get("rotation", (0, 0, 0, 1)))
+        if index in parents:
+            parent_place, parent_rotation = place_of(parents[index])
+            places[index] = (
+                add(parent_place, quat_rotate(parent_rotation, translation)),
+                quat_multiply(parent_rotation, rotation),
+            )
+        else:
+            places[index] = (tuple(translation), tuple(rotation))
+        return places[index]
+
+    return {node["name"]: place_of(index)[0] for index, node in enumerate(model["nodes"])}
+
+
+def check_direction(places, start, end, expected, what):
+    direction = normalized(tuple(places[end][i] - places[start][i] for i in range(3)))
+    error = max(abs(direction[i] - expected[i]) for i in range(3))
+    check(error < 0.03, f"{what}: {start} points to ({direction[0]:.2f}, {direction[1]:.2f}, {direction[2]:.2f})")
+
+
+def wait_imported(mcp, path, timeout=120):
+    mcp.call("rescan_files")
+    deadline = time.time() + timeout
+    state = {}
+    while time.time() < deadline:
+        state = mcp.data("get_editor_state")
+        if Path(str(path) + ".import").exists() and not state.get("importing") and not state.get("scanning"):
+            return
+        time.sleep(0.25)
+    raise Failure(
+        f"{path.name} wasn't imported within {timeout} s (scanning {state.get('scanning')}, importing {state.get('importing')})"
+    )
+
+
+# A doll made in the scene: a skeleton of three bones and its AnimationPlayer.
+DOLL_LINES = """var doll = Skeleton3D.new()
+doll.name = "Doll"
+doll.add_bone("hips")
+doll.add_bone("arm_l")
+doll.add_bone("hand_l")
+doll.set_bone_parent(1, 0)
+doll.set_bone_parent(2, 1)
+doll.set_bone_rest(0, Transform3D(Basis(), Vector3(0, 1, 0)))
+doll.set_bone_rest(1, Transform3D(Basis(), Vector3(0.2, 0.4, 0)))
+doll.set_bone_rest(2, Transform3D(Basis(), Vector3(0.5, 0, 0)))
+doll.reset_bone_poses()
+doll.position = Vector3(-4, 0, -4)
+scene.add_child(doll)
+var player = AnimationPlayer.new()
+player.name = "Player"
+doll.add_child(player)
+"""
+
+
+def check_create_animation(mcp, project, window, out):
+    print("Animations from key poses")
+    write_humanoid_gltf(project / "mcp_test" / "humanoid.gltf")
+    wait_imported(mcp, project / "mcp_test" / "humanoid.gltf")
+    hero = mcp.data("create_node", {"scene": "res://mcp_test/humanoid.gltf", "properties": {"position": [0, 0, -6]}})
+    name = hero["node"]
+    keys = [
+        {
+            "time": 0,
+            "bones": {name: {"rest": True} for name in ("upperarm_l", "upperarm_r", "spine_01", "pelvis")},
+        },
+        {
+            "time": 1,
+            "bones": {
+                "spine_01": {"rotate": [20, 0, 0]},
+                "upperarm_l": {"point": [0, 1, 0]},
+                "upperarm_r": {"point": [0, 0, 1], "twist": 30},
+                "pelvis": {"move": [0, -0.1, 0]},
+            },
+        },
+    ]
+    made = mcp.data(
+        "create_animation", {"character": name, "name": "levantar", "seconds": 2, "loop": True, "keys": keys}
+    )
+    check(made["file"] == "res://mcp_test/animations/levantar.tres", f"saved next to the model ({made['file']})")
+    check((project / "mcp_test" / "animations" / "levantar.tres").exists(), "the .tres file exists")
+    check(
+        set(made["bones"]) == {"pelvis", "spine_01", "upperarm_l", "upperarm_r"}, f"four bones move ({made['bones']})"
+    )
+    check("bones of its two sides" in made["character"]["axes"], "the axes come from the bones' sides")
+    check(made["added_to_player"] is False and "humanoid.gltf" in made["not_added_because"], "a model can't take it")
+    check(made["clip"] == "res://.erethea/clips/humanoid/levantar.glb", f"so a clip is written ({made.get('clip')})")
+    fornalha = made["fornalha"]
+    check(
+        fornalha["tool"] == "apply_motion"
+        and fornalha["arguments"]["arquivo"].endswith("humanoid.gltf")
+        and fornalha["arguments"]["clipes"] == [{"id": made["clip_file"], "como": "levantar", "laco": True}],
+        "with the Fornalha's apply_motion call that puts it in the model",
+    )
+
+    clip, binary = read_glb(Path(made["clip_file"]))
+    joints = {clip["nodes"][index]["name"] for index in clip["skins"][0]["joints"]}
+    check(joints == {bone[0] for bone in HUMANOID_BONES}, f"the clip's skin has all {len(joints)} bones")
+    check(len(clip["animations"]) == 1 and clip["animations"][0]["name"] == "levantar", "and the animation")
+    rest = clip_places(clip, binary, 0)
+    check_direction(rest, "upperarm_l", "lowerarm_l", (1, 0, 0), "at 0 s, at rest")
+    up = clip_places(clip, binary, 1)
+    check_direction(up, "upperarm_l", "lowerarm_l", (0, 1, 0), "at 1 s, though the spine bends, the left arm points up")
+    check_direction(up, "upperarm_r", "lowerarm_r", (0, 0, 1), "and the right arm forward, twisted")
+    sine, cosine = math.sin(math.radians(20)), math.cos(math.radians(20))
+    check_direction(up, "spine_01", "neck_01", (0, cosine, sine), "the spine leans 20 degrees forward")
+    check(abs(up["pelvis"][1] - 0.9) < 0.01, f"the hips went down 10 cm ({up['pelvis'][1]:.3f})")
+    end = clip_places(clip, binary, 2)
+    check_direction(end, "upperarm_l", "lowerarm_l", (1, 0, 0), "at 2 s, the loop ends as it starts")
+
+    _, text = mcp.call(
+        "create_animation",
+        {"character": name, "name": "x", "seconds": 1, "keys": [{"time": 0, "bones": {"wing": {"rest": True}}}]},
+        expect_error=True,
+    )
+    check("wing" in text and "upperarm_l" in text, "an unknown bone is refused, with the list of bones")
+    _, text = mcp.call(
+        "create_animation",
+        {
+            "character": name,
+            "name": "x",
+            "seconds": 1,
+            "keys": [{"time": 0, "bones": {"hand_l": {"point": [0, 1, 0]}}}],
+        },
+        expect_error=True,
+    )
+    check("rotate" in text, "a bone at a tip can't point, and the error says to rotate it")
+
+    # A character of the scene itself takes the animation in its player.
+    mcp.data("run_script", {"source": DOLL_LINES})
+    made = mcp.data(
+        "create_animation",
+        {
+            "character": "Doll",
+            "name": "wave",
+            "seconds": 1,
+            "keys": [
+                {"time": 0, "bones": {"arm_l": {"rest": True}}},
+                {"time": 0.5, "bones": {"arm_l": {"point": [0, 1, 0]}}},
+            ],
+        },
+    )
+    check(made["added_to_player"] is True and "clip" not in made, "the doll's AnimationPlayer has it, without a clip")
+    check(made["file"] == "res://mcp_test/animations/wave.tres", "saved next to the scene")
+
+    def doll_animations():
+        player = find_type(find_node(mcp.data("get_scene_tree")["root"], "Doll"), "AnimationPlayer")
+        return player.get("animations", [])
+
+    check(doll_animations() == ["wave"], "get_scene_tree shows it")
+    check(mcp.data("undo")["undone"] == "MCP: Animation wave of Doll", "undo takes it out")
+    check(doll_animations() == [], "it's gone")
+    mcp.data("redo")
+    check(doll_animations() == ["wave"], "redo puts it back")
+
+    if not window:
+        _, text = mcp.call("take_screenshot", {"character": name, "animation": made["file"]}, expect_error=True)
+        check("headless" in text, "a headless editor can't show the poses")
+        return
+    shots, text = mcp.call(
+        "take_screenshot",
+        {"character": name, "animation": "res://mcp_test/animations/levantar.tres", "times": [0, 1]},
+        timeout=60,
+    )
+    images = [block for block in shots["content"] if block.get("type") == "image"]
+    check(len(images) == 2 and "at 0, 1 s" in text, f"one image for each second ({text})")
+    first = decode_png(base64.b64decode(images[0]["data"]))
+    second = decode_png(base64.b64decode(images[1]["data"]))
+    (out / "animation_0s.png").write_bytes(base64.b64decode(images[0]["data"]))
+    (out / "animation_1s.png").write_bytes(base64.b64decode(images[1]["data"]))
+    moved = image_difference(first, second)
+    check(moved > 0.3, f"the arms moved between them ({moved:.2f} of 255)")
+    after, _ = mcp.call("take_screenshot", {"target": "3d", "max_size": 640}, timeout=30)
+    back = image_difference(first, image_of(after))
+    check(back < moved / 3, f"and the character's pose was put back ({back:.2f} of 255)")
+    _, text = mcp.call("take_screenshot", {"character": name, "animation": "nada"}, expect_error=True)
+    check("parado" in text, "an animation the character doesn't have is refused, with the ones it has")
+    shots, text = mcp.call("take_screenshot", {"character": name, "animation": "parado", "times": [0.5]}, timeout=60)
+    check(len([b for b in shots["content"] if b.get("type") == "image"]) == 1, "its own animations show too")
 
 
 def check_file_being_written(mcp, project):
@@ -806,6 +1208,7 @@ def run_checks(mcp, project, window, out):
     check_file_being_written(mcp, project)
     check_file_added_in_the_second_of_a_scan(mcp, project)
     check_run_script(mcp, project)
+    check_create_animation(mcp, project, window, out)
 
     print("Checks before export")
     report = mcp.data("check_export")
