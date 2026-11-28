@@ -31,6 +31,7 @@
 #pragma once
 
 #include "../erethea_contact_shadows.h"
+#include "../erethea_ray_traced_reflections.h"
 #include "../erethea_ray_traced_shadows.h"
 #include "../erethea_reflections.h"
 #include "../erethea_scene_effects.h"
@@ -216,6 +217,27 @@ TEST_CASE("[Modules][EretheaRayTracing] Reflections turned on in an environment"
 		CHECK(environment->get_ssr_max_steps() == 32);
 		CHECK_FALSE(environment->is_sdfgi_enabled());
 	}
+}
+
+TEST_CASE("[Modules][EretheaRayTracing] Ray traced reflections added by the project setting") {
+	using RTR = EretheaRayTracedReflections;
+	Ref<RTR> reflections;
+	reflections.instantiate();
+	CHECK(reflections->get_max_distance() == doctest::Approx(100.0));
+	reflections->set_max_distance(0.0);
+	CHECK(reflections->get_max_distance() == doctest::Approx(1.0));
+	// It reads the normals and roughness of the depth pre-pass.
+	CHECK(reflections->get_needs_normal_roughness());
+
+	CHECK(int(ProjectSettings::get_singleton()->get_setting_with_override(RTR::SETTING)) == RTR::MODE_AUTOMATIC);
+	// Never without ray tracing.
+	CHECK_FALSE(RTR::is_added_to_scenes(RTR::MODE_ENABLED, false, true));
+	CHECK_FALSE(RTR::is_added_to_scenes(RTR::MODE_AUTOMATIC, false, true));
+	// "Automatic" only where the quality preset picks "Cinematic".
+	CHECK(RTR::is_added_to_scenes(RTR::MODE_AUTOMATIC, true, true));
+	CHECK_FALSE(RTR::is_added_to_scenes(RTR::MODE_AUTOMATIC, true, false));
+	CHECK(RTR::is_added_to_scenes(RTR::MODE_ENABLED, true, false));
+	CHECK_FALSE(RTR::is_added_to_scenes(RTR::MODE_DISABLED, true, true));
 }
 
 } // namespace TestEretheaRayTracing

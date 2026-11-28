@@ -249,9 +249,13 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
      (PR dos reflexos sem ray tracing): `rendering/erethea/reflections/mode`
      liga o SSR e o SDFGI da Godot nas cenas do jogo (`Automatic` em placa
      dedicada), teste `erethea/tests/raytracing/reflections_scene` no CI.
-     Próximo: `EretheaRayTracedReflections`, ray query no lugar do traçado do
-     SSR (acerto exato, cor da tela quando o ponto está nela e do SDFGI quando
-     não), `Automatic` no `Cinematic` com ray tracing. Antes eram:
+     E o segundo: `EretheaRayTracedReflections`, ray query no lugar do
+     traçado do SSR (acerto exato, cor da tela quando o ponto está nela; fora
+     dela fica o ambiente), `rendering/erethea/ray_tracing/reflections`
+     `Automatic` no `Cinematic` com ray tracing; a estrutura de aceleração
+     saiu das sombras para `erethea_ray_tracing_scene.cpp`, compartilhada.
+     Próximo possível: sombrear os acertos fora da tela com a luz das
+     cascatas do SDFGI. Antes eram:
      **Só depois do teste do Kaiky** (decidido por ele em 27/11): reflexos
      por ray tracing (Fase 4, item 2) e o pedido nº 6 da Fornalha, o visual
      anime nativo (contorno por pós-processo, com profundidade e normal e

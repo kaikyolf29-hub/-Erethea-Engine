@@ -31,6 +31,7 @@
 #include "register_types.h"
 
 #include "erethea_contact_shadows.h"
+#include "erethea_ray_traced_reflections.h"
 #include "erethea_ray_traced_shadows.h"
 #include "erethea_reflections.h"
 
@@ -43,10 +44,12 @@ void initialize_erethea_raytracing_module(ModuleInitializationLevel p_level) {
 		EretheaRayTracedShadows::register_project_settings();
 		EretheaContactShadows::register_project_settings();
 		EretheaReflections::register_project_settings();
+		EretheaRayTracedReflections::register_project_settings();
 	}
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
 		GDREGISTER_CLASS(EretheaRayTracedShadows);
 		GDREGISTER_CLASS(EretheaContactShadows);
+		GDREGISTER_CLASS(EretheaRayTracedReflections);
 		// Only in the running project: in the editor the effect would end up
 		// saved in the scenes.
 		if (!Engine::get_singleton()->is_editor_hint()) {
@@ -54,6 +57,7 @@ void initialize_erethea_raytracing_module(ModuleInitializationLevel p_level) {
 			callable_mp_static(&EretheaRayTracedShadows::add_to_running_scenes).call_deferred();
 			callable_mp_static(&EretheaContactShadows::add_to_running_scenes).call_deferred();
 			callable_mp_static(&EretheaReflections::add_to_running_scenes).call_deferred();
+			callable_mp_static(&EretheaRayTracedReflections::add_to_running_scenes).call_deferred();
 		}
 	}
 }
@@ -63,5 +67,6 @@ void uninitialize_erethea_raytracing_module(ModuleInitializationLevel p_level) {
 		EretheaRayTracedShadows::finish();
 		EretheaContactShadows::finish();
 		EretheaReflections::finish();
+		EretheaRayTracedReflections::finish();
 	}
 }

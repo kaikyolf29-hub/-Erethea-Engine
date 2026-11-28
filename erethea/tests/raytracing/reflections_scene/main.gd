@@ -8,6 +8,9 @@ extends Node3D
 ## reflection goes away while the ball's stays (screen space), and that
 ## without both the ball's goes away too. Prints ERETHEA_REFLECTIONS_OK and
 ## quits with 0, or quits with 1. --out=<png> also saves the captures.
+## --rt adds EretheaRayTracedReflections, which traces the reflections with
+## ray tracing in place of the screen space pass, for the same checks; run
+## with --verbose, the log then says when it traced them.
 
 const CAMERA := Vector3(0, 6, 4)
 const BALL := Vector3(-3, 1.5, -2)
@@ -18,6 +21,7 @@ const SETTLE_FRAMES := 40
 var frames := 0
 var stage := 0
 var out := ""
+var ray_traced := false
 var cam: Camera3D
 var environment: Environment
 var results := {}
@@ -27,6 +31,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):
 			out = a.trim_prefix("--out=")
+		elif a == "--rt":
+			ray_traced = true
 	var floor_mesh := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(40, 40)
@@ -73,6 +79,9 @@ func _ready() -> void:
 	environment.ambient_light_color = Color(0.2, 0.2, 0.25)
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	world.environment = environment
+	if ray_traced:
+		world.compositor = Compositor.new()
+		world.compositor.compositor_effects = [ClassDB.instantiate("EretheaRayTracedReflections")]
 	add_child(world)
 
 

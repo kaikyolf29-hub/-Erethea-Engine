@@ -154,6 +154,29 @@ public:
 	};
 
 	void ssr_allocate_buffers(Ref<RenderSceneBuffersRD> p_render_buffers, SSRRenderBuffers &p_ssr_buffers, const RD::DataFormat p_color_format);
+	// Erethea: A module can trace the reflection rays itself, such as with ray
+	// tracing (modules/erethea_raytracing), in place of the "SSR Main" pass:
+	// same inputs, and it writes the same two textures, which the roughness
+	// filter and the resolve then use as usual. Called for each view; returns
+	// whether it traced them.
+	struct EretheaReflectionTrace {
+		const RenderSceneBuffersRD *render_buffers = nullptr;
+		uint32_t view = 0;
+		Size2i size;
+		uint32_t mipmaps = 1;
+		RID last_frame;
+		RID hiz;
+		RID normal_roughness;
+		RID output_color;
+		RID output_mip_level;
+		// The UBO of the "SSR Main" pass: projection, inverse projection,
+		// reprojection and eye offset of each view.
+		RID scene_data;
+		float depth_tolerance = 0.0;
+		bool orthogonal = false;
+	};
+	static inline bool (*erethea_trace_reflections)(const EretheaReflectionTrace &p_trace) = nullptr;
+
 	void screen_space_reflection(Ref<RenderSceneBuffersRD> p_render_buffers, SSRRenderBuffers &p_ssr_buffers, const RID *p_normal_roughness_slices, int p_max_steps, float p_fade_in, float p_fade_out, float p_tolerance, const Projection *p_projections, const Projection *p_reprojections, const Vector3 *p_eye_offsets, RendererRD::CopyEffects &p_copy_effects);
 
 	/* subsurface scattering */

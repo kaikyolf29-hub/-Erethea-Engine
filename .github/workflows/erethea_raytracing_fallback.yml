@@ -73,6 +73,15 @@ jobs:
           if (-not (Select-String -Path effect.log -Pattern "EretheaRayTracedShadows needs a graphics card with ray tracing" -Quiet)) { throw "The effect didn't warn" }
           if (-not (Select-String -Path effect.log -Pattern "RTSCENE saved" -Quiet)) { throw "The scene didn't draw" }
 
+      # Without ray tracing, EretheaRayTracedReflections warns and the screen
+      # space reflections trace as usual: the reflections test still passes.
+      - name: The ray traced reflections fall back to screen space
+        shell: pwsh
+        run: |
+          & bin/erethea.windows.editor.x86_64.exe --path erethea/tests/raytracing/reflections_scene --rendering-driver d3d12 --fixed-fps 30 -- --rt "--out=$PWD/captures/reflections.png" 2>&1 | Tee-Object -FilePath reflections.log
+          if (-not (Select-String -Path reflections.log -Pattern "EretheaRayTracedReflections needs a graphics card with ray tracing" -Quiet)) { throw "The effect didn't warn" }
+          if (-not (Select-String -Path reflections.log -Pattern "ERETHEA_REFLECTIONS_OK" -Quiet)) { throw "The reflections failed without ray tracing" }
+
       - name: Upload captures
         if: always()
         uses: actions/upload-artifact@v7
