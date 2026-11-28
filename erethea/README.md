@@ -292,6 +292,35 @@ confere as duas configurações juntas.
 erethea --path erethea/tests/raytracing/contact_scene --fixed-fps 30 -- --out="$PWD/capturas/contato.png"
 ```
 
+**Reflexos em qualquer placa, inclusive a RX 580.** A configuração
+`rendering/erethea/reflections/mode` liga reflexos nas cenas do jogo rodando,
+no Forward+, sem ray tracing: os reflexos em espaço de tela da Godot (SSR) para
+o que a câmera vê, nítidos, e o SDFGI para o que ela não vê (o que está acima da
+tela, atrás da câmera ou escondido atrás de outra coisa), mais borrado, que
+também traz a iluminação global dele (luz rebatida). Os dois são da própria
+Godot; a Erethea só os liga no `Environment` de cada `WorldEnvironment` e de
+cada câmera que tem o seu, sem salvar nada na cena. Um ambiente que já tem um
+deles fica com os valores que o dev escolheu. Numa cena com `LightmapGI` ou
+`VoxelGI` (iluminação global própria), o SDFGI não liga, e desliga se um deles
+aparecer depois.
+
+Os valores são `Disabled`, `Automatic` (o padrão), `Screen Space` (só o SSR) e
+`Screen Space and SDFGI`. `Automatic` liga os dois quando o preset de qualidade
+é `Automatic` e a placa é dedicada (`Balanced` ou `Cinematic`), como a RX 580;
+na integrada, não (o SDFGI custa caro nela). Projetos da Godot (preset
+`Disabled`) não mudam, então a cena de referência continua igual à Godot. O
+custo na RX 580 ainda não foi medido nela; fica para o teste final.
+
+O teste `erethea/tests/raytracing/reflections_scene` tem um chão espelhado, uma
+bola vermelha que a câmera vê e um painel verde acima da tela. Ele confere que a
+configuração ligou os dois, que o chão reflete a bola e o painel, que sem o
+SDFGI o painel some do reflexo e a bola fica (SSR) e que sem os dois a bola
+some também. Imprime `ERETHEA_REFLECTIONS_OK`; o CI roda no lavapipe.
+
+```sh
+erethea --path erethea/tests/raytracing/reflections_scene --fixed-fps 30 -- --out="$PWD/capturas/reflexos.png"
+```
+
 ## Geometria densa
 
 Para modelos de milhões de triângulos sem LOD feito à mão (castelos, vilas,

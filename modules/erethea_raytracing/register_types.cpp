@@ -32,6 +32,7 @@
 
 #include "erethea_contact_shadows.h"
 #include "erethea_ray_traced_shadows.h"
+#include "erethea_reflections.h"
 
 #include "core/config/engine.h"
 #include "core/object/callable_mp.h"
@@ -41,6 +42,7 @@ void initialize_erethea_raytracing_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_CORE) {
 		EretheaRayTracedShadows::register_project_settings();
 		EretheaContactShadows::register_project_settings();
+		EretheaReflections::register_project_settings();
 	}
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
 		GDREGISTER_CLASS(EretheaRayTracedShadows);
@@ -51,6 +53,7 @@ void initialize_erethea_raytracing_module(ModuleInitializationLevel p_level) {
 			// Deferred, so the scene tree exists.
 			callable_mp_static(&EretheaRayTracedShadows::add_to_running_scenes).call_deferred();
 			callable_mp_static(&EretheaContactShadows::add_to_running_scenes).call_deferred();
+			callable_mp_static(&EretheaReflections::add_to_running_scenes).call_deferred();
 		}
 	}
 }
@@ -59,5 +62,6 @@ void uninitialize_erethea_raytracing_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_SCENE) {
 		EretheaRayTracedShadows::finish();
 		EretheaContactShadows::finish();
+		EretheaReflections::finish();
 	}
 }

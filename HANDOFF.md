@@ -242,7 +242,17 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
      primeira tentativa.
   3. A assinatura do instalador, quando o Kaiky tiver a conta (SignPath
      Foundation ou Certum; "Assinatura do instalador" no `erethea/README.md`).
-  4. **Só depois do teste do Kaiky** (decidido por ele em 27/11): reflexos
+  4. **Reflexos (ordem do Kaiky em 28/11, depois da `4.8.0-beta.1`)**: o PC
+     dele tem só a RX 580, sem ray tracing, então os reflexos têm que
+     funcionar bem nela, com o ray tracing por hardware como extra nas placas
+     que têm; ele não testa versões intermediárias. Feito o primeiro passo
+     (PR dos reflexos sem ray tracing): `rendering/erethea/reflections/mode`
+     liga o SSR e o SDFGI da Godot nas cenas do jogo (`Automatic` em placa
+     dedicada), teste `erethea/tests/raytracing/reflections_scene` no CI.
+     Próximo: `EretheaRayTracedReflections`, ray query no lugar do traçado do
+     SSR (acerto exato, cor da tela quando o ponto está nela e do SDFGI quando
+     não), `Automatic` no `Cinematic` com ray tracing. Antes eram:
+     **Só depois do teste do Kaiky** (decidido por ele em 27/11): reflexos
      por ray tracing (Fase 4, item 2) e o pedido nº 6 da Fornalha, o visual
      anime nativo (contorno por pós-processo, com profundidade e normal e
      grossura em pixels, e luz em faixas como opção de material ou ambiente;
