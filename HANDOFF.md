@@ -1127,6 +1127,14 @@ revisados aqui antes do merge.
     de 1.0.0 para 1.0.1 é o passo 11 do teste do Kaiky).
 - Rodar de novo um job reaproveita o artefato do build da mesma execução; para
   um build novo, suba um commit.
+- **28/11: travou muito mais.** O passo "Update silently" travou na rodada do
+  `main` do #64, na primeira tentativa do #66 e do #67 e nas três primeiras do
+  #68 (sempre no mesmo passo, com os anteriores passando). As três do #68
+  usaram o mesmo artefato do build (refazer um job não compila de novo), como
+  na queda do teste da janela que só passou com um build novo. Então a
+  próxima tentativa vem de um build novo. O Kaiky decidiu (28/11) que, quando
+  só esse job trava nesse passo, ele é refeito até passar; travando em outro
+  passo, investigue.
 
 ## Detalhes técnicos úteis
 
