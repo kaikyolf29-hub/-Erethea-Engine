@@ -208,6 +208,19 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
     sair, mandar à Fornalha: nome `run_script`, argumentos `source` ou `path`,
     e a resposta (`form`, `output`, `errors`, `returned`, `files`,
     `files_not_undoable`, `nodes`, `scenes_reloaded`, `undo`, `exit_code`).
+  - **Parte 2, animação por texto (branch local `erethea-animation`, sobre o
+    do `run_script`; PR depois dele):** ferramenta `create_animation`
+    (`modules/erethea_mcp/editor/erethea_mcp_animation_tools.cpp`): o agente
+    dá poses-chave por osso (`rotate` em graus nos eixos do personagem,
+    `point` para uma direção, `twist`, `move` em metros, `rest`) e a Erethea
+    monta a `Animation` (cúbica, laço fechado), grava o `.tres`, põe no
+    `AnimationPlayer` do personagem (com desfazer) e grava um clipe `.glb` em
+    `res://.erethea/clips/<modelo>/`, com o pedido pronto do `apply_motion` da
+    Fornalha (`fornalha` na resposta). Eixos vêm dos nomes dos ossos
+    (`_l`/`_r`, Left/Right). `take_screenshot` com `character`, `animation` e
+    `times` tira uma captura por instante da pose (até 8, só com janela) e
+    devolve a pose do personagem depois. Testada sem e com janela no teste do
+    MCP (humanoide de 19 ossos, aceno, braço levantado).
 - **PRs abertos**: nenhum. Regra para os próximos: merge um
   por vez, com o CI inteiro verde e conferindo conflito com o `main` antes;
   se conflitar, junte o `main`, valide o `doc/classes/ProjectSettings.xml` com
