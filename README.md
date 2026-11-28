@@ -18,13 +18,17 @@ Godot projects as they are. It is not affiliated with the Godot Foundation.*
 
 ## Baixar
 
-O instalador do Windows (`erethea-setup-x86_64.exe`) está nos
-[releases](https://github.com/kaikyolf29-hub/-Erethea-Engine/releases). A
-versão atual é a **1.0.0**, baseada na Godot 4.8 beta 4. O instalador ainda
-não é assinado, então o Windows mostra o aviso do SmartScreen: clique em "Mais
-informações" e depois em "Executar assim mesmo". Depois de instalada, a
-Erethea avisa no gerenciador de projetos quando sai uma versão nova e se
-atualiza com um clique.
+**[Baixar e instalar a Erethea para Windows](https://github.com/kaikyolf29-hub/-Erethea-Engine/releases/latest/download/erethea-setup-x86_64.exe)**
+(o instalador da versão mais nova, `erethea-setup-x86_64.exe`).
+
+A página de download, com o que precisa antes de baixar e o passo a passo, fica
+em <https://kaikyolf29-hub.github.io/-Erethea-Engine/>. As versões e as notas
+estão nos [releases](https://github.com/kaikyolf29-hub/-Erethea-Engine/releases).
+O número segue o da Godot em que a Erethea se baseia: hoje, **Erethea 4.8
+beta**. O instalador ainda não é assinado, então o Windows mostra o aviso do
+SmartScreen: clique em "Mais informações" e depois em "Executar assim mesmo".
+Depois de instalada, a Erethea avisa no gerenciador de projetos quando sai uma
+versão nova e se atualiza com um clique.
 
 ## Situação
 

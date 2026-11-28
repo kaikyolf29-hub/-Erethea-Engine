@@ -81,6 +81,7 @@ skip = [
 	"HANDOFF.md",
 	"README.md",
 	"erethea/README.md",
+	"erethea/site/index.html",
 ]
 ignore-words-list = [
 	"breaked",

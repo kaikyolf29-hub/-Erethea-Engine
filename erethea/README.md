@@ -1935,6 +1935,37 @@ ele para se a rodada não for no `main` ou se a tag já existir. Sem *publish*,
 a rodada à mão (`workflow_dispatch`) só compila e confere, sem publicar, como
 um ensaio.
 
+## Página de download
+
+`erethea/site/index.html` é a página que as pessoas abrem para baixar a
+Erethea: um botão "Baixar e instalar", o que precisa antes (Windows 10 ou 11
+de 64 bits, placa com Vulkan ou Direct3D 12, espaço no disco, sem conta nem
+administrador), o passo a passo que aparece e fica na tela depois do clique, e
+por que o Windows avisa enquanto o instalador não tem assinatura.
+
+O botão aponta para `releases/latest/download/erethea-setup-x86_64.exe`, então
+baixa a versão mais nova mesmo sem JavaScript. Com JavaScript, a página lê o
+release mais novo pela API do GitHub e mostra o nome curto da versão
+("Erethea 4.8 beta · <data> · <código>") e o tamanho do download. Se a API não
+responder, ela diz isso e o botão continua funcionando.
+
+O workflow `🔥 Erethea download page` (`.github/workflows/erethea_site.yml`)
+publica a página no GitHub Pages a cada mudança em `erethea/site/` ou no logo
+que chega ao `main`, junto com o logo e o ícone de `erethea/branding/`. O
+endereço é <https://kaikyolf29-hub.github.io/-Erethea-Engine/>.
+
+Para funcionar, o GitHub Pages precisa ser ligado uma vez, por quem é dono do
+repositório: em *Settings › Pages*, escolha **GitHub Actions** em *Source*.
+Depois, rode o workflow à mão na aba Actions (ou espere a próxima mudança na
+página).
+
+Para ver a página antes de publicar, abra o arquivo no navegador com o logo ao
+lado:
+
+```sh
+mkdir -p /tmp/site && cp erethea/site/index.html erethea/branding/logo_vertical_dark.svg erethea/branding/icon.svg /tmp/site/
+```
+
 ## Atualização automática
 
 O gerenciador de projetos procura versões novas nos releases deste repositório
