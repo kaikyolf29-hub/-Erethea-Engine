@@ -1060,6 +1060,36 @@ roda no Linux (com janela no Xvfb) e no Windows. O teste do servidor MCP chama
 python erethea/tests/agent_test/test_agent_test.py bin/erethea.linuxbsd.editor.x86_64 --window
 ```
 
+## Modelos de exportação
+
+Para exportar o jogo (o `.exe` que as pessoas jogam), o editor precisa dos
+modelos de exportação: a engine sem o editor, que recebe o jogo. Os da Godot
+não servem, porque não têm os módulos da Erethea (ray tracing, upscalers,
+terreno, cabelo e o resto). O workflow `🔥 Erethea Release` compila os modelos
+de Windows 64 bits (debug e release, com o console de cada um) do mesmo commit
+do editor, exporta o projeto de teste com eles e roda o jogo exportado, e só
+então publica o release com o `erethea-export-templates.tpz` junto do
+instalador.
+
+No editor, **Editor > Gerenciar Modelos de Exportação** baixa esse arquivo do
+release da versão aberta com um botão ("Instalar Todos os Modelos"), com o
+andamento de cada arquivo, como na Godot (trechos `// Erethea:` em
+`editor/export/export_template_manager.cpp`, endereço em
+`EretheaUpdate::get_templates_url`). A lista só oferece o que o release tem:
+Windows 64 bits e os dados do ICU. Linux, macOS, web e celular ainda não. Uma
+compilação de desenvolvimento não tem release, então diz que os modelos se
+compilam com o SCons (`target=template_debug` e `target=template_release`).
+
+A pasta dos modelos tem o nome da versão da Godot (`4.8.beta`), igual para
+todas as versões da Erethea feitas sobre ela. Por isso o instalador apaga os
+modelos ao instalar ou atualizar: o gerenciador oferece os da versão nova, em
+vez de o jogo sair exportado com a engine antiga.
+
+Em todo PR, o job `🔥 Erethea export` exporta o projeto de teste com o modelo
+que o build de Windows fez e roda o jogo
+(`.github/workflows/erethea_export.yml`, preset em
+`erethea/tests/export/export_presets.cfg`).
+
 ## Validações antes de exportar
 
 Antes de exportar, a Erethea confere o que costuma estragar um jogo feito com

@@ -131,6 +131,9 @@ msgstr "Criada"
 msgid "Details"
 msgstr "Detalhes"
 
+msgid "Development builds of Erethea have no export templates to download. Build them with SCons (target=template_debug and target=template_release)."
+msgstr "Compilações de desenvolvimento da Erethea não têm modelos de exportação para baixar. Compile-os com o SCons (target=template_debug e target=template_release)."
+
 msgid "Double-click a scene to open it."
 msgstr "Clique duas vezes numa cena para abri-la."
 
@@ -146,6 +149,9 @@ msgstr "Baixando a atualização %s: %s..."
 msgid "Erase Overlay"
 msgstr "Apagar Camada de Cima"
 
+msgid "Erethea builds the templates for Windows (64-bit). The other platforms aren't in its releases yet."
+msgstr "A Erethea compila os modelos para Windows (64 bits). As outras plataformas ainda não estão nas versões dela."
+
 msgid "Erethea Checks"
 msgstr "Verificações da Erethea"
 
@@ -157,6 +163,9 @@ msgstr "A Erethea não inclui os arquivos do DLSS da NVIDIA: baixe-os da NVIDIA 
 
 msgid "Erethea opened the project in Recovery Mode, which is a special mode that can help recover projects that crash the engine upon initialization. The following features have been temporarily disabled:"
 msgstr "A Erethea abriu o projeto no Modo de Recuperação, um modo especial que pode ajudar a recuperar projetos que travam a engine ao iniciar. Os seguintes recursos foram desativados temporariamente:"
+
+msgid "Erethea's release on GitHub"
+msgstr "Versão da Erethea no GitHub"
 
 msgid "error %d"
 msgstr "erro %d"

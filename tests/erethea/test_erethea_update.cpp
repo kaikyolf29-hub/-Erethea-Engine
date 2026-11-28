@@ -172,6 +172,10 @@ TEST_CASE("[EretheaUpdate] Label of a release with another title") {
 	CHECK(release.label == "4.8 beta");
 }
 
+TEST_CASE("[EretheaUpdate] Export templates of a version") {
+	CHECK(EretheaUpdate::get_templates_url("4.8.0-beta.1") == "https://github.com/kaikyolf29-hub/-Erethea-Engine/releases/download/v4.8.0-beta.1/erethea-export-templates.tpz");
+}
+
 TEST_CASE("[EretheaUpdate] Why a request to GitHub failed") {
 	CHECK(EretheaUpdate::get_request_problem(HTTPRequest::RESULT_CANT_CONNECT, 0) == "no internet connection, or GitHub didn't answer.");
 	CHECK(EretheaUpdate::get_request_problem(HTTPRequest::RESULT_CANT_RESOLVE, 0) == "no internet connection, or GitHub didn't answer.");

@@ -51,6 +51,8 @@ public:
 	static constexpr const char *RELEASES_URL = "https://api.github.com/repos/kaikyolf29-hub/-Erethea-Engine/releases?per_page=30";
 	static constexpr const char *RELEASES_PAGE_URL = "https://github.com/kaikyolf29-hub/-Erethea-Engine/releases";
 	static constexpr const char *INSTALLER_ASSET = "erethea-setup-x86_64.exe";
+	// Export templates built with Erethea's modules, in each release.
+	static constexpr const char *TEMPLATES_ASSET = "erethea-export-templates.tpz";
 
 	struct Release {
 		String version;
@@ -97,6 +99,9 @@ public:
 	// so that an update can be installed over it.
 	static bool can_install_update();
 	static String get_installer_download_path(const String &p_version);
+	// Where the export templates of a version are: its GitHub release. The
+	// export template manager downloads them from there.
+	static String get_templates_url(const String &p_version);
 	static Error launch_installer(const String &p_path);
 
 	// Why a request to GitHub failed, in words for people, from the result

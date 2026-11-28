@@ -263,6 +263,10 @@ String EretheaUpdate::get_installer_download_path(const String &p_version) {
 	return OS::get_singleton()->get_temp_path().path_join("erethea-setup-" + p_version + ".exe");
 }
 
+String EretheaUpdate::get_templates_url(const String &p_version) {
+	return String(RELEASES_PAGE_URL) + "/download/v" + p_version + "/" + TEMPLATES_ASSET;
+}
+
 Error EretheaUpdate::launch_installer(const String &p_path) {
 	// Installs over the current installation and starts the editor again
 	// (see "update" in erethea/installer/erethea.iss).

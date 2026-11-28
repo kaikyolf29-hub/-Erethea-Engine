@@ -1,0 +1,67 @@
+name: 🔥 Erethea export
+on:
+  workflow_call:
+  workflow_dispatch:
+
+# Exports the smoke project to a Windows game with the export template that
+# the Windows build made, the way the export template manager installs
+# Erethea's templates, and runs the game. The release workflow does the same
+# with the templates it publishes, in debug and release.
+
+jobs:
+  export-windows:
+    runs-on: windows-latest
+    name: Export a Windows game
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download Windows editor
+        uses: ./.github/actions/download-artifact
+        with:
+          name: windows-editor
+          path: bin
+
+      - name: Download Windows template
+        uses: ./.github/actions/download-artifact
+        with:
+          name: windows-template
+          path: template
+
+      - name: Install the template
+        shell: pwsh
+        run: |
+          # GODOT_VERSION_FULL_CONFIG, the folder the export looks in.
+          $config = python -c "import version; print(f'{version.major}.{version.minor}' + (f'.{version.patch}' if version.patch else '') + f'.{version.status}' + (f'.{version.module_config}' if version.module_config else ''))"
+          $templates = Join-Path $env:APPDATA "Erethea/export_templates/$config"
+          New-Item -ItemType Directory -Force $templates | Out-Null
+          Copy-Item template/erethea.windows.template_release.x86_64.exe "$templates/windows_release_x86_64.exe"
+          Copy-Item template/erethea.windows.template_release.x86_64.console.exe "$templates/windows_release_x86_64_console.exe"
+          Get-ChildItem $templates | Format-Table Name, Length
+
+      - name: Export and run the game
+        shell: pwsh
+        run: |
+          $editor = "bin/erethea.windows.editor.x86_64.exe"
+          $project = "erethea/tests/smoke_project"
+          Copy-Item erethea/tests/export/export_presets.cfg $project/
+          & $editor --headless --import --path $project 2>&1 | Out-Host
+          New-Item -ItemType Directory -Force game | Out-Null
+          $exe = Join-Path $PWD "game/smoke.exe"
+          & $editor --headless --path $project --export-release "Windows Desktop" $exe 2>&1 | Tee-Object -FilePath export.log
+          if (-not (Test-Path $exe)) { throw "The export made no game." }
+          & (Join-Path $PWD "game/smoke.console.exe") --headless 2>&1 | Tee-Object -FilePath run.log
+          if (-not (Select-String -Path run.log -Pattern "ERETHEA_SMOKE_OK" -Quiet)) {
+            throw "The exported game didn't run its main scene."
+          }
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: erethea-export
+          path: |
+            export.log
+            run.log
+          retention-days: 14
