@@ -52,6 +52,8 @@
 #include "editor/editor_node.h"
 #include "editor/file_system/editor_file_system.h"
 #include "editor/run/editor_run_bar.h"
+#include "editor/scene/3d/node_3d_editor_plugin.h"
+#include "editor/scene/3d/node_3d_editor_viewport.h"
 #include "editor/settings/editor_settings.h"
 #include "main/main.h"
 #include "scene/main/viewport.h"
@@ -92,10 +94,10 @@ static const EretheaMcpToolSpec TOOL_SPECS[] = {
 			"Shows what the Erethea editor has open: the project, the open scenes, the scene being edited (the one the other tools act on), whether the game is running, and whether the editor is importing files (most tools then answer that it's busy, to try again in a few seconds).",
 			R"({"type": "object", "properties": {}})" },
 	{ "get_scene_tree", "Scene tree", true, false,
-			"Lists the nodes of the scene being edited: name, type, path, script and instanced scene. Paths are relative to the scene's root, which is \".\".",
-			R"({"type": "object", "properties": {"max_depth": {"type": "integer", "minimum": 1, "description": "How many levels to list (default 12)."}}})" },
+			"Lists the nodes of the scene being edited: name, type, path, script and instanced scene. Paths are relative to the scene's root, which is \".\". Animation players list their animations and skeletons their bones. With include_instances, it also lists the nodes inside instanced scenes and 3D models, marked in_instance: they can be read with get_node_properties but not changed, such as a character's Skeleton3D and AnimationPlayer.",
+			R"({"type": "object", "properties": {"max_depth": {"type": "integer", "minimum": 1, "description": "How many levels to list (default 12)."}, "include_instances": {"type": "boolean", "description": "Also list the nodes inside instanced scenes and models (default false)."}}})" },
 	{ "get_node_properties", "Node properties", true, false,
-			"Reads a node's properties: the ones you name, or all that the Inspector shows. Vectors, colors and transforms come as Godot literals such as \"Vector3(0, 1, 0)\", which set_node_properties accepts back; resources come as their path, or as {\"type\": ...} when they live in the scene.",
+			"Reads a node's properties: the ones you name, or all that the Inspector shows. It also reads the nodes inside instanced scenes and models that get_scene_tree lists with include_instances. Vectors, colors and transforms come as Godot literals such as \"Vector3(0, 1, 0)\", which set_node_properties accepts back; resources come as their path, or as {\"type\": ...} when they live in the scene.",
 			R"({"type": "object", "properties": {"node": {"type": "string", "description": "Node path from get_scene_tree; \".\" is the root."}, "properties": {"type": "array", "items": {"type": "string"}, "description": "Property names, such as [\"position\", \"mesh\"]. Leave out for all."}}, "required": ["node"]})" },
 	{ "list_files", "List files", true, false,
 			"Lists the project's files, with their resource type, such as scenes, scripts, models and game.project.json. Hidden folders and the editor's own files are left out.",
@@ -140,15 +142,15 @@ static const EretheaMcpToolSpec TOOL_SPECS[] = {
 			"Reads the errors and warnings of the editor and of the game run from it, oldest first, with their file and line when known. Pass the returned next as since to get only newer ones. With include_output, also returns what the game prints.",
 			R"({"type": "object", "properties": {"since": {"type": "integer", "description": "Only entries after this id, such as the next of an earlier call."}, "include_output": {"type": "boolean", "description": "Also the game's prints (default false)."}, "limit": {"type": "integer", "minimum": 1, "description": "At most this many entries, the newest (default 100)."}}})" },
 	{ "take_screenshot", "Screenshot", true, false,
-			"Takes a screenshot as a PNG image: of the running game (target \"game\", the default while it runs), of the whole editor window (\"editor\"), or of the editor's 3D or 2D view (\"3d\", \"2d\", which switch the editor to that view).",
-			R"({"type": "object", "properties": {"target": {"type": "string", "enum": ["game", "editor", "3d", "2d"]}, "max_size": {"type": "integer", "minimum": 64, "maximum": 4096, "description": "Largest side in pixels (default 1280)."}}})" },
+			"Takes a screenshot as a PNG image: of the running game (target \"game\", the default while it runs), of the whole editor window (\"editor\"), or of the editor's 3D or 2D view (\"3d\", \"2d\", which switch the editor to that view). For the 3D view, camera_position and camera_target move its camera first, to look at something up close, such as a character's hair; the view stays there.",
+			R"({"type": "object", "properties": {"target": {"type": "string", "enum": ["game", "editor", "3d", "2d"]}, "max_size": {"type": "integer", "minimum": 64, "maximum": 4096, "description": "Largest side in pixels (default 1280)."}, "camera_position": {"description": "Where the 3D view's camera goes, as [x, y, z] or \"Vector3(x, y, z)\" in meters (default: where it is). Implies target \"3d\"."}, "camera_target": {"description": "The point it looks at, as [x, y, z] or \"Vector3(x, y, z)\" (default: the point the view orbits). Implies target \"3d\"."}}})" },
 	{ "rescan_files", "Rescan files", false, false,
 			"Makes the editor look for files added or changed outside it, such as assets from Fornalha, and import them.",
 			R"({"type": "object", "properties": {}})" },
 #ifdef MODULE_ERETHEA_AGENT_TEST_ENABLED
 	{ "run_test", "Test the game", false, false,
-			"Plays the game in test mode for some seconds and waits for its report: errors and warnings (with the script line), frame rate (average, minimum, 1% low), drawing numbers, and the player (the first node in the \"player\" group): where it started and ended and whether it fell off the world. While it plays, it presses the controls given in inputs, or, without them, each input action of the project in turn (in projects made with Fornalha, the Fornalha's walk: forward, jump, turn, attack). Saved files are tested, so the editor saves the open scenes first, as for run_game. In a window, it also takes screenshots and returns the last one.",
-			R"({"type": "object", "properties": {"scene": {"type": "string", "description": "\"main\" for the project's main scene (default), \"current\" for the scene being edited, or a scene path."}, "seconds": {"type": "number", "minimum": 0.5, "maximum": 40, "description": "How long the game plays (default 10)."}, "headless": {"type": "boolean", "description": "Without a window (default true). In a window, screenshots and drawing numbers too."}, "inputs": {"type": "array", "description": "Controls to press, in order: objects with at (second), for (seconds held, default 0.1) and one of action (an input action, with optional strength 0-1), key (such as \"W\" or \"Space\"), mouse_button (\"left\", \"right\", \"middle\") or mouse_motion ([x, y] pixels over the time held).", "items": {"type": "object"}}, "screenshots": {"type": "array", "items": {"type": "number"}, "description": "Seconds at which to take screenshots, in a window."}}})" },
+			"Plays the game in test mode for some seconds and waits for its report: errors and warnings (with the script line), frame rate (average, minimum, 1% low), drawing numbers, and the player (the first node in the \"player\" group): where it started and ended and whether it fell off the world. While it plays, it presses the controls given in inputs, or, without them, each input action of the project in turn (in projects made with Fornalha, the Fornalha's walk: forward, jump, turn, attack). Saved files are tested, so the editor saves the open scenes first, as for run_game. In a window, it also takes screenshots at the given seconds and returns the last one; without a window (headless) nothing is drawn, so there are no screenshots and no drawing numbers, and the report says so.",
+			R"({"type": "object", "properties": {"scene": {"type": "string", "description": "\"main\" for the project's main scene (default), \"current\" for the scene being edited, or a scene path."}, "seconds": {"type": "number", "minimum": 0.5, "maximum": 40, "description": "How long the game plays (default 10)."}, "headless": {"type": "boolean", "description": "Without a window, drawing nothing (default true, or false when screenshots are asked for). In a window, screenshots and drawing numbers too."}, "inputs": {"type": "array", "description": "Controls to press, in order: objects with at (second), for (seconds held, default 0.1) and one of action (an input action, with optional strength 0-1), key (such as \"W\" or \"Space\"), mouse_button (\"left\", \"right\", \"middle\") or mouse_motion ([x, y] pixels over the time held).", "items": {"type": "object"}}, "screenshots": {"type": "array", "items": {"type": "number"}, "description": "Seconds at which to take screenshots, in a window."}}})" },
 #endif
 #ifdef MODULE_ERETHEA_EXPORT_CHECKS_ENABLED
 	{ "check_export", "Check for export", true, false,
@@ -435,10 +437,12 @@ void EretheaMcpPlugin::_debug_data(const String &p_message, const Array &p_data)
 void EretheaMcpPlugin::_finish_screenshot(uint64_t p_call_id, const Ref<Image> &p_image, const String &p_failure) {
 	String target;
 	int max_size = 0;
+	String camera;
 	for (uint32_t i = 0; i < screenshots.size(); i++) {
 		if (screenshots[i].call_id == p_call_id) {
 			target = screenshots[i].target;
 			max_size = screenshots[i].max_size;
+			camera = screenshots[i].camera;
 			screenshots.remove_at(i);
 			break;
 		}
@@ -465,7 +469,7 @@ void EretheaMcpPlugin::_finish_screenshot(uint64_t p_call_id, const Ref<Image> &
 
 	const String what = target == "game" ? String("game") : target == "editor" ? String("editor window")
 																			   : vformat("editor's %s view", target.to_upper());
-	EretheaMcpToolResult result = EretheaMcpToolResult::text(vformat("Screenshot of the %s, %dx%d.", what, image->get_width(), image->get_height()));
+	EretheaMcpToolResult result = EretheaMcpToolResult::text(vformat("Screenshot of the %s, %dx%d%s.", what, image->get_width(), image->get_height(), camera));
 	result.add_image(CryptoCore::b64_encode_str(png.ptr(), png.size()));
 	_finish_call(p_call_id, result);
 }
@@ -513,11 +517,69 @@ void EretheaMcpPlugin::_process_screenshots() {
 	}
 }
 
+// Puts the camera of the editor's first 3D view at camera_position, looking at
+// camera_target, as the view's orbit cursor stores it: the point it orbits, the
+// two angles and the distance. On failure, fills r_result and returns false.
+bool EretheaMcpPlugin::_move_3d_camera(const Dictionary &p_arguments, String &r_description, EretheaMcpToolResult &r_result) {
+	Node3DEditor *editor_3d = Node3DEditor::get_singleton();
+	Node3DEditorViewport *viewport = editor_3d ? editor_3d->get_editor_viewport(0) : nullptr;
+	if (!viewport || viewport->get_controller().is_null()) {
+		r_result = EretheaMcpToolResult::error("The editor has no 3D view.");
+		return false;
+	}
+	if (viewport->get_state().has("previewing")) {
+		r_result = EretheaMcpToolResult::error("The 3D view is looking through a Camera3D of the scene (its Preview button is on), so its own camera can't move. Turn the preview off, or leave out camera_position and camera_target.");
+		return false;
+	}
+	const Ref<View3DController> controller = viewport->get_controller();
+	Vector3 position = controller->to_camera_transform().origin;
+	Vector3 look_at = Vector3(controller->cursor.pos_x, controller->cursor.pos_y, controller->cursor.pos_z);
+	const char *names[2] = { "camera_position", "camera_target" };
+	Vector3 *values[2] = { &position, &look_at };
+	for (int i = 0; i < 2; i++) {
+		if (!p_arguments.has(names[i])) {
+			continue;
+		}
+		Variant value;
+		String error;
+		if (!EretheaMcpValues::from_json(p_arguments[names[i]], PropertyInfo(Variant::VECTOR3, names[i]), value, error)) {
+			r_result = EretheaMcpToolResult::error(vformat("%s: %s", names[i], error));
+			return false;
+		}
+		*values[i] = value;
+	}
+	const Vector3 offset = position - look_at;
+	const real_t distance = offset.length();
+	if (distance < 0.001) {
+		r_result = EretheaMcpToolResult::error("camera_position and camera_target are the same point, so there's no direction to look.");
+		return false;
+	}
+	// The controller puts the camera at the cursor, turned by -x_rot around X
+	// and then -y_rot around Y, and moved back by the distance, so it sits at
+	// cursor + (-sin(y) cos(x), sin(x), cos(y) cos(x)) * distance.
+	const Vector3 direction = offset / distance;
+	Dictionary state;
+	state["position"] = look_at;
+	state["x_rotation"] = Math::asin(CLAMP(direction.y, (real_t)-1.0, (real_t)1.0));
+	state["y_rotation"] = Math::atan2(-direction.x, direction.z);
+	state["distance"] = distance;
+	viewport->set_state(state);
+	// Without the smoothing that the view uses when moved by hand.
+	controller->update_camera(0);
+	r_description = vformat(", from %s looking at %s", EretheaMcpValues::to_json(position), EretheaMcpValues::to_json(look_at));
+	return true;
+}
+
 bool EretheaMcpPlugin::_take_screenshot(const Dictionary &p_arguments, bool p_can_wait, EretheaMcpToolResult &r_result, uint64_t &r_pending_id) {
 	const bool playing = EditorRunBar::get_singleton()->is_playing();
-	const String target = p_arguments.get("target", playing ? "game" : "editor");
+	const bool moves_camera = p_arguments.has("camera_position") || p_arguments.has("camera_target");
+	const String target = p_arguments.get("target", moves_camera ? "3d" : (playing ? "game" : "editor"));
 	if (target != "game" && target != "editor" && target != "3d" && target != "2d") {
 		r_result = EretheaMcpToolResult::error("\"target\" must be \"game\", \"editor\", \"3d\" or \"2d\".");
+		return true;
+	}
+	if (moves_camera && target != "3d") {
+		r_result = EretheaMcpToolResult::error("camera_position and camera_target move the editor's 3D view, so they need target \"3d\". The game's camera is the game's.");
 		return true;
 	}
 	if (!p_can_wait) {
@@ -555,6 +617,9 @@ bool EretheaMcpPlugin::_take_screenshot(const Dictionary &p_arguments, bool p_ca
 			return true;
 		}
 		if (target == "3d") {
+			if (moves_camera && !_move_3d_camera(p_arguments, shot.camera, r_result)) {
+				return true;
+			}
 			EditorInterface::get_singleton()->set_main_screen_editor("3D");
 		} else if (target == "2d") {
 			EditorInterface::get_singleton()->set_main_screen_editor("2D");
@@ -607,6 +672,9 @@ void EretheaMcpPlugin::_finish_test(const PendingTest &p_test, bool p_timed_out)
 		report["stopped_by_editor"] = true;
 	}
 	report["report_file"] = p_test.folder.path_join("report.json");
+	if (p_test.headless) {
+		report["note"] = "Played without a window (headless), so nothing was drawn: there are no screenshots and no drawing numbers. To see the game, pass screenshots with the seconds to capture (and headless false).";
+	}
 	EretheaMcpToolResult result = EretheaMcpToolResult::object(report);
 	// The last screenshot, for the agent to see the game.
 	const Array screenshot_files = report.get("screenshots", Array());
@@ -674,14 +742,17 @@ bool EretheaMcpPlugin::_run_test(const Dictionary &p_arguments, bool p_can_wait,
 	arguments.push_back(scene_path);
 	arguments.push_back("--audio-driver");
 	arguments.push_back("Dummy");
-	if (bool(p_arguments.get("headless", true))) {
+	const Variant inputs = p_arguments.get("inputs", Variant());
+	const Variant screenshot_times = p_arguments.get("screenshots", Variant());
+	// Screenshots need a window, so asking for them asks for one.
+	const bool wants_screenshots = screenshot_times.get_type() == Variant::ARRAY && !Array(screenshot_times).is_empty();
+	test.headless = bool(p_arguments.get("headless", !wants_screenshots));
+	if (test.headless) {
 		arguments.push_back("--headless");
 	}
 	arguments.push_back("--agent-test=" + test.folder);
 	arguments.push_back("--agent-test-seconds=" + rtos(seconds));
 
-	const Variant inputs = p_arguments.get("inputs", Variant());
-	const Variant screenshot_times = p_arguments.get("screenshots", Variant());
 	if (inputs.get_type() != Variant::NIL || screenshot_times.get_type() != Variant::NIL) {
 		if ((inputs.get_type() != Variant::NIL && inputs.get_type() != Variant::ARRAY) || (screenshot_times.get_type() != Variant::NIL && screenshot_times.get_type() != Variant::ARRAY)) {
 			r_result = EretheaMcpToolResult::error("inputs and screenshots must be lists.");

@@ -47,6 +47,8 @@
 #include "editor/editor_undo_redo_manager.h"
 #include "editor/file_system/editor_file_system.h"
 #include "editor/script/script_editor_plugin.h"
+#include "scene/3d/skeleton_3d.h"
+#include "scene/animation/animation_mixer.h"
 #include "scene/resources/packed_scene.h"
 
 namespace EretheaMcpSceneTools {
@@ -154,7 +156,9 @@ static String _path_of(const Node *p_root, const Node *p_node) {
 	return String(p_root->get_path_to(p_node));
 }
 
-static Node *_find_node(const Variant &p_path, String &r_error) {
+// With p_read_only, also the nodes inside instanced scenes, which can be read
+// but not changed.
+static Node *_find_node(const Variant &p_path, String &r_error, bool p_read_only = false) {
 	Node *root = _edited_scene(r_error);
 	if (!root) {
 		return nullptr;
@@ -172,7 +176,7 @@ static Node *_find_node(const Variant &p_path, String &r_error) {
 		r_error = vformat("No node \"%s\" in the scene being edited (%s). get_scene_tree lists the paths.", path, root->get_scene_file_path());
 		return nullptr;
 	}
-	if (!_is_in_scene(root, node)) {
+	if (!p_read_only && !_is_in_scene(root, node)) {
 		r_error = vformat("\"%s\" is inside the instanced scene %s. Open that scene to change it.", path, node->get_owner() ? node->get_owner()->get_scene_file_path() : String());
 		return nullptr;
 	}
@@ -212,7 +216,7 @@ static Node *_instantiate_node(const String &p_type, String &r_error) {
 	return node;
 }
 
-static Dictionary _describe(const Node *p_root, Node *p_node, int p_depth, int p_max_depth, int &r_count, bool &r_truncated) {
+static Dictionary _describe(const Node *p_root, Node *p_node, int p_depth, int p_max_depth, bool p_include_instances, int &r_count, bool &r_truncated) {
 	Dictionary description;
 	description["name"] = String(p_node->get_name());
 	description["type"] = p_node->get_class();
@@ -224,20 +228,42 @@ static Dictionary _describe(const Node *p_root, Node *p_node, int p_depth, int p
 	if (p_node != p_root && !p_node->get_scene_file_path().is_empty()) {
 		description["scene"] = p_node->get_scene_file_path();
 	}
+	if (!_is_in_scene(p_root, p_node)) {
+		// Read only: it belongs to an instanced scene, or, without an owner,
+		// a tool script made it and it isn't saved with the scene.
+		description[p_node->get_owner() ? "in_instance" : "not_saved"] = true;
+	}
+	// What a character's checks need: the names of its animations and bones.
+	if (const AnimationMixer *mixer = Object::cast_to<AnimationMixer>(p_node)) {
+		LocalVector<StringName> names;
+		mixer->get_animation_list(&names);
+		Array animations;
+		for (const StringName &name : names) {
+			animations.push_back(String(name));
+		}
+		description["animations"] = animations;
+	}
+	if (const Skeleton3D *skeleton = Object::cast_to<Skeleton3D>(p_node)) {
+		Array bones;
+		for (int i = 0; i < skeleton->get_bone_count(); i++) {
+			bones.push_back(skeleton->get_bone_name(i));
+		}
+		description["bones"] = bones;
+	}
 	r_count++;
 
 	Array children;
-	const bool show_children = p_node == p_root || p_node->get_scene_file_path().is_empty() || p_root->is_editable_instance(p_node);
+	const bool show_children = p_include_instances || p_node == p_root || p_node->get_scene_file_path().is_empty() || p_root->is_editable_instance(p_node);
 	for (int i = 0; show_children && i < p_node->get_child_count(false); i++) {
 		Node *child = p_node->get_child(i, false);
-		if (!_is_in_scene(p_root, child)) {
+		if (!p_include_instances && !_is_in_scene(p_root, child)) {
 			continue;
 		}
 		if (p_depth >= p_max_depth || r_count >= MAX_TREE_NODES) {
 			r_truncated = true;
 			break;
 		}
-		children.push_back(_describe(p_root, child, p_depth + 1, p_max_depth, r_count, r_truncated));
+		children.push_back(_describe(p_root, child, p_depth + 1, p_max_depth, p_include_instances, r_count, r_truncated));
 	}
 	if (!children.is_empty()) {
 		description["children"] = children;
@@ -256,7 +282,7 @@ EretheaMcpToolResult get_scene_tree(const Dictionary &p_arguments) {
 	bool truncated = false;
 	Dictionary result;
 	result["scene"] = root->get_scene_file_path();
-	result["root"] = _describe(root, root, 1, max_depth, count, truncated);
+	result["root"] = _describe(root, root, 1, max_depth, bool(p_arguments.get("include_instances", false)), count, truncated);
 	result["node_count"] = count;
 	result["truncated"] = truncated;
 	return EretheaMcpToolResult::object(result);
@@ -264,7 +290,7 @@ EretheaMcpToolResult get_scene_tree(const Dictionary &p_arguments) {
 
 EretheaMcpToolResult get_node_properties(const Dictionary &p_arguments) {
 	String error;
-	Node *node = _find_node(p_arguments.get("node", "."), error);
+	Node *node = _find_node(p_arguments.get("node", "."), error, true);
 	if (!node) {
 		return _error(error);
 	}

@@ -457,8 +457,17 @@ def terrain_checks(editor, project, out, port, timeout):
     settings = project / "project.godot"
     text = settings.read_text(encoding="utf-8")
     check("[editor]\n" in text, "the project settings have an editor section")
+    # The new setting changes what the scenes are built from, so the editor
+    # would build them by itself a second after its first scan, and the build
+    # below would find them done (or not, by a few milliseconds). The
+    # automatic build has its own test (fornalha_link).
     settings.write_text(
-        text.replace("[editor]\n", "[editor]\n\nerethea_fornalha/terrain_from_blockout=true\n", 1), encoding="utf-8"
+        text.replace(
+            "[editor]\n",
+            "[editor]\n\nerethea_fornalha/terrain_from_blockout=true\nerethea_fornalha/build_automatically=false\n",
+            1,
+        ),
+        encoding="utf-8",
     )
     with editor_session(editor, project, out / "editor_terrain.log", port, timeout) as mcp:
         print("First build with the terrain")

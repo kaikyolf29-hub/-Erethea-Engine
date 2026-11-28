@@ -725,8 +725,8 @@ claude mcp add --transport http erethea http://127.0.0.1:11481/mcp
 | Ferramenta | O que faz |
 | --- | --- |
 | `get_editor_state` | Projeto, cena principal, cenas abertas e não salvas, se o jogo está rodando e se o editor está importando arquivos |
-| `get_scene_tree` | Árvore de nós da cena aberta, com tipo, script e cena instanciada |
-| `get_node_properties` | Propriedades de um nó |
+| `get_scene_tree` | Árvore de nós da cena aberta, com tipo, script e cena instanciada; com `include_instances`, também os nós de dentro das cenas e modelos instanciados (só leitura), e os nomes das animações e dos ossos |
+| `get_node_properties` | Propriedades de um nó, inclusive de dentro de uma cena instanciada |
 | `open_scene`, `create_scene` | Abre uma cena ou cria uma nova com o nó raiz pedido |
 | `create_node` | Cria um nó (classe ou `class_name`) ou instancia uma cena ou um modelo 3D importado (`.glb`, `.gltf`, `.fbx`), já com propriedades |
 | `set_node_properties` | Muda propriedades; aceita `[1, 2, 3]`, `"Vector3(1, 2, 3)"`, `"#ff8800"`, nomes de enum e recursos |
@@ -738,8 +738,8 @@ claude mcp add --transport http erethea http://127.0.0.1:11481/mcp
 | `save_scene` | Salva a cena aberta |
 | `run_game`, `stop_game` | Roda a cena principal, a aberta ou outra, e para |
 | `get_errors` | Erros, avisos e `print` do editor e do jogo, a partir de um ponto |
-| `take_screenshot` | Captura do jogo, do editor ou da vista 2D ou 3D, em PNG |
-| `run_test` | Joga o jogo no modo de teste e devolve o relatório (veja abaixo) |
+| `take_screenshot` | Captura do jogo, do editor ou da vista 2D ou 3D, em PNG; na vista 3D, `camera_position` e `camera_target` põem a câmera onde o agente quiser |
+| `run_test` | Joga o jogo no modo de teste e devolve o relatório (veja abaixo); sem janela não desenha, e o relatório diz isso |
 | `rescan_files` | Faz o editor ver arquivos criados fora dele |
 | `check_export` | Roda as validações antes de exportar (veja abaixo) |
 | `build_fornalha_scenes` | Monta as cenas do jogo pelo `game.project.json` (veja abaixo) |
@@ -747,6 +747,21 @@ claude mcp add --transport http erethea http://127.0.0.1:11481/mcp
 Tudo o que muda a cena entra no histórico de desfazer com o nome
 `MCP: ...`, então Ctrl+Z desfaz o que o agente fez. As mudanças só vão para o
 disco quando o agente (ou a pessoa) salva.
+
+**Conferir a cena.** Um personagem instanciado (um `.glb` da Fornalha, por
+exemplo) aparece na árvore como um nó só. Com `get_scene_tree` e
+`include_instances: true`, a árvore também mostra o que tem dentro, marcado com
+`in_instance` (dá para ler com `get_node_properties`, mas não mudar; para mudar,
+abre-se a cena do personagem). Todo `AnimationPlayer` vem com `animations` (os
+nomes das animações) e todo `Skeleton3D` com `bones` (os nomes dos ossos), o que
+a conferência da cena da Fornalha usa para ver se as animações estão ligadas e
+se o esqueleto bate. Para olhar algo de perto, como o cabelo de um personagem,
+`take_screenshot` com `camera_position` e `camera_target` (em metros, `[x, y, z]`
+ou `"Vector3(x, y, z)"`) põe a câmera da vista 3D do editor nesse lugar, olhando
+para esse ponto, sem cena nem script de câmera; a vista fica lá depois. O
+`run_test` sem janela (o padrão) não desenha nada, então não devolve captura nem
+números de desenho, e o relatório diz isso em `note`; pedir `screenshots` já
+roda com janela.
 
 **Segurança.** O servidor só escuta em `127.0.0.1`, recusa pedidos com `Host`
 ou `Origin` que não sejam da própria máquina (o que impede um site aberto no
@@ -773,7 +788,11 @@ capturas. Também manda 300 pedidos numa só conexão (nenhum pode cair), grava
 16 texturas e um `.gltf` enquanto chama ferramentas (com janela, elas têm que
 responder que o editor está importando), instancia o modelo com `create_node` e
 grava outro `.gltf` em duas metades, com um segundo entre elas, que tem que ser
-importado inteiro, sem erro. O CI roda no Linux sem janela e com janela (Xvfb e lavapipe, onde as
+importado inteiro, sem erro. Também instancia um personagem (um `.gltf` com um
+osso, `Hips`, e uma animação, `walk`) e confere que `include_instances` mostra o
+`AnimationPlayer` e o `Skeleton3D` com esses nomes e que dá para ler mas não
+mudar o que tem dentro; com janela, tira capturas da vista 3D de perto e de
+cima e confere que são diferentes e que a vista ficou onde foi posta. O CI roda no Linux sem janela e com janela (Xvfb e lavapipe, onde as
 capturas têm que ser imagens de verdade) e no Windows sem janela. As capturas
 e os logs ficam no artefato `erethea-mcp-linux`.
 
