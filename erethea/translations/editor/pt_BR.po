@@ -1,0 +1,324 @@
+# Erethea Engine: translation of the editor texts that Erethea adds or renames.
+# Godot's texts are translated in editor/translations/editor/pt_BR.po.
+# Keep it complete with: python erethea/tools/translations.py --update
+msgid ""
+msgstr ""
+"Language: pt_BR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8-bit\n"
+
+msgid "%d errors and %d warnings. Double-click a line to find the file."
+msgstr "%d erros e %d avisos. Clique duas vezes numa linha para achar o arquivo."
+
+msgid "%s - Erethea Engine"
+msgstr "%s - Erethea Engine"
+
+msgid "%s: Its mipmaps now stream (imported as \"Texture2D Streamed\")."
+msgstr "%s: os mipmaps agora são carregados aos poucos (importada como \"Texture2D Streamed\")."
+
+msgid "%s: Its mipmaps won't stream: %s."
+msgstr "%s: os mipmaps não serão carregados aos poucos: %s."
+
+msgid "%s: Texture used in 3D. Its mipmaps will stream the next time the editor starts."
+msgstr "%s: textura usada em 3D. Os mipmaps dela serão carregados aos poucos na próxima vez que o editor abrir."
+
+msgid "(no answer)"
+msgstr "(sem resposta)"
+
+msgid "\"%s\" isn't next to the editor's executable, so the exported game will use FSR 2.2 instead of %s."
+msgstr "\"%s\" não está ao lado do executável do editor, então o jogo exportado vai usar o FSR 2.2 no lugar do %s."
+
+msgid "About Erethea"
+msgstr "Sobre a Erethea"
+
+msgid "About Erethea..."
+msgstr "Sobre a Erethea..."
+
+msgid "Ask for a change, such as \"make the enemies faster\"."
+msgstr "Peça uma mudança, como \"deixe os inimigos mais rápidos\"."
+
+msgid "Ask for changes to the scene or the game, such as \"put 10 enemies in the forest\". The assistant sees the open scene and acts in the editor, and each answer can be undone."
+msgstr "Peça mudanças na cena ou no jogo, como \"coloque 10 inimigos na floresta\". O assistente vê a cena aberta e age no editor, e cada resposta pode ser desfeita."
+
+msgid "Assistant"
+msgstr "Assistente"
+
+msgid "Brush. Flatten goes to the height where the drag starts."
+msgstr "Pincel. Aplainar leva à altura onde o arraste começa."
+
+msgid "Build Again"
+msgstr "Montar de Novo"
+
+msgid "Build Scenes from game.project.json"
+msgstr "Montar Cenas pelo game.project.json"
+
+msgid "Build Scenes from game.project.json..."
+msgstr "Montar Cenas pelo game.project.json..."
+
+msgid "Built the scenes from game.project.json. %s"
+msgstr "Cenas montadas pelo game.project.json. %s"
+
+msgid "Check"
+msgstr "Verificação"
+
+msgid "Check Again"
+msgstr "Verificar de Novo"
+
+msgid "Check Project for Export"
+msgstr "Verificar o Projeto para Exportar"
+
+msgid "Check Project for Export..."
+msgstr "Verificar o Projeto para Exportar..."
+
+msgid "Checked %d models, %d textures and %d license receipts."
+msgstr "Verificados %d modelos, %d texturas e %d recibos de licença."
+
+msgid "Checked %d models, %d textures and %d license receipts: %d errors, %d warnings."
+msgstr "Verificados %d modelos, %d texturas e %d recibos de licença: %d erros, %d avisos."
+
+msgid "Claude (Anthropic API)"
+msgstr "Claude (API da Anthropic)"
+
+msgid "Claude Code (your subscription)"
+msgstr "Claude Code (sua assinatura)"
+
+msgid "Claude Code isn't installed, or isn't where the editor looks. Install it (on Windows, in PowerShell: irm https://claude.ai/install.ps1 | iex), run claude once in a terminal to log in with your Claude account, then ask again. Or set its path in Editor Settings > Erethea > Assistant > Claude Code."
+msgstr "O Claude Code não está instalado, ou não está onde o editor procura. Instale-o (no Windows, no PowerShell: irm https://claude.ai/install.ps1 | iex), rode claude uma vez num terminal para entrar com a sua conta do Claude e pergunte de novo. Ou indique o caminho dele em Configurações do Editor > Erethea > Assistant > Claude Code."
+
+msgid "Claude Code stopped before answering."
+msgstr "O Claude Code parou antes de responder."
+
+msgid "Claude Code stopped before answering: %s"
+msgstr "O Claude Code parou antes de responder: %s"
+
+msgid "Claude needs an Anthropic API key: set it in Editor Settings > Erethea > Assistant > Claude, or in the ANTHROPIC_API_KEY environment variable."
+msgstr "O Claude precisa de uma chave da API da Anthropic: coloque-a em Configurações do Editor > Erethea > Assistant > Claude, ou na variável de ambiente ANTHROPIC_API_KEY."
+
+msgid "Click to download and install the update."
+msgstr "Clique para baixar e instalar a atualização."
+
+msgid "Copied Erethea editor version."
+msgstr "Versão do editor da Erethea copiada."
+
+msgid "Couldn't reach %s: %s"
+msgstr "Não foi possível falar com %s: %s"
+
+msgid "Couldn't send the question to %s (%s)."
+msgstr "Não foi possível enviar a pergunta para %s (%s)."
+
+msgid "Couldn't start Claude Code (%s)."
+msgstr "Não foi possível abrir o Claude Code (%s)."
+
+msgid "Couldn't write %s."
+msgstr "Não foi possível gravar %s."
+
+msgid "Created"
+msgstr "Criada"
+
+msgid "Details"
+msgstr "Detalhes"
+
+msgid "Double-click a scene to open it."
+msgstr "Clique duas vezes numa cena para abri-la."
+
+msgid "Downloading update %s..."
+msgstr "Baixando a atualização %s..."
+
+msgid "Erase Overlay"
+msgstr "Apagar Camada de Cima"
+
+msgid "Erethea Checks"
+msgstr "Verificações da Erethea"
+
+msgid "Erethea doesn't include NVIDIA's DLSS files: download them from NVIDIA as explained in Erethea's README."
+msgstr "A Erethea não inclui os arquivos do DLSS da NVIDIA: baixe-os da NVIDIA como explica o README da Erethea."
+
+msgid "Erethea opened the project in Recovery Mode, which is a special mode that can help recover projects that crash the engine upon initialization. The following features have been temporarily disabled:"
+msgstr "A Erethea abriu o projeto no Modo de Recuperação, um modo especial que pode ajudar a recuperar projetos que travam a engine ao iniciar. Os seguintes recursos foram desativados temporariamente:"
+
+msgid "error %d"
+msgstr "erro %d"
+
+msgid "Failed to download the update. Error: %d."
+msgstr "Não foi possível baixar a atualização. Erro: %d."
+
+msgid "Failed to download the update. Response code: %d."
+msgstr "Não foi possível baixar a atualização. Código de resposta: %d."
+
+msgid "Failed to start the update installer. Error: %d."
+msgstr "Não foi possível abrir o instalador da atualização. Erro: %d."
+
+msgid "Files have been modified outside Erethea"
+msgstr "Arquivos foram modificados fora da Erethea"
+
+msgid "Flatten"
+msgstr "Aplainar"
+
+msgid "Ignis (this computer)"
+msgstr "Ignis (este computador)"
+
+msgid "Index of the material (0 to 31) that the paint brushes use."
+msgstr "Número do material (de 0 a 31) que os pincéis de pintura usam."
+
+msgid "it doesn't generate mipmaps"
+msgstr "ela não gera mipmaps"
+
+msgid "it has transparency, and the streamed importer doesn't fix transparent borders"
+msgstr "ela tem transparência, e o importador com carregamento aos poucos não corrige bordas transparentes"
+
+msgid "it isn't VRAM compressed"
+msgstr "ela não está comprimida na VRAM"
+
+msgid "It looks like Erethea crashed when opening this project the last time. If you're having problems editing this project, you can try to open it in Recovery Mode."
+msgstr "Parece que a Erethea travou ao abrir este projeto da última vez. Se você estiver tendo problemas ao editar este projeto, pode tentar abri-lo no Modo de Recuperação."
+
+msgid "it took too long to answer"
+msgstr "demorou demais para responder"
+
+msgid "its import option \"%s\" isn't the default, and the streamed importer doesn't have it"
+msgstr "a opção de importação \"%s\" dela não está no padrão, e o importador com carregamento aos poucos não a tem"
+
+msgid "Kept"
+msgstr "Mantida"
+
+msgid "Kept scenes were changed by hand or made elsewhere. \"Replace Kept Scenes\" builds them again and keeps a copy of the old ones in res://.erethea/backup/."
+msgstr "As cenas mantidas foram mudadas à mão ou feitas em outro lugar. \"Substituir Cenas Mantidas\" monta-as de novo e guarda uma cópia das antigas em res://.erethea/backup/."
+
+msgid "License receipts are checked in projects made with the Fornalha (with a game.project.json)."
+msgstr "Os recibos de licença são verificados nos projetos feitos com a Fornalha (com um game.project.json)."
+
+msgid "Lower"
+msgstr "Abaixar"
+
+msgid "Material"
+msgstr "Material"
+
+msgid "Minimize"
+msgstr "Minimizar"
+
+msgid "nothing answers there"
+msgstr "nada responde lá"
+
+msgid "nothing answers there. Is Ignis open?"
+msgstr "nada responde lá. O Ignis está aberto?"
+
+msgid "Nothing to fix."
+msgstr "Nada a corrigir."
+
+msgid "OpenAI-compatible server"
+msgstr "Servidor compatível com a OpenAI"
+
+msgid "Paint Base Material"
+msgstr "Pintar Material de Base"
+
+msgid "Paint Overlay Material"
+msgstr "Pintar Material de Cima"
+
+msgid "Paint Terrain"
+msgstr "Pintar Terreno"
+
+msgid "Problem"
+msgstr "Problema"
+
+msgid "Put back what the last answer changed: scenes and files."
+msgstr "Volta o que a última resposta mudou: cenas e arquivos."
+
+msgid "Radius"
+msgstr "Raio"
+
+msgid "Radius of the brush, in meters."
+msgstr "Raio do pincel, em metros."
+
+msgid "Raise"
+msgstr "Elevar"
+
+msgid "Replace Kept Scenes"
+msgstr "Substituir Cenas Mantidas"
+
+msgid "Replaced"
+msgstr "Substituída"
+
+msgid "Restore"
+msgstr "Restaurar"
+
+msgid "Result"
+msgstr "Resultado"
+
+msgid "Run claude once in a terminal and log in with your Claude account."
+msgstr "Rode claude uma vez num terminal e entre com a sua conta do Claude."
+
+msgid "Sculpt and paint the selected EretheaTerrain3D: drag with the left mouse button over the terrain."
+msgstr "Esculpa e pinte o EretheaTerrain3D selecionado: arraste com o botão esquerdo do mouse sobre o terreno."
+
+msgid "Sculpt Terrain"
+msgstr "Esculpir Terreno"
+
+msgid "Send the question (Enter). Shift+Enter starts a new line."
+msgstr "Envia a pergunta (Enter). Shift+Enter começa uma nova linha."
+
+msgid "Set the server's address, such as http://127.0.0.1:1234/v1, in Editor Settings > Erethea > Assistant > OpenAI."
+msgstr "Coloque o endereço do servidor, como http://127.0.0.1:1234/v1, em Configurações do Editor > Erethea > Assistant > OpenAI."
+
+msgid "Settings changed: the next question starts a new conversation."
+msgstr "As configurações mudaram: a próxima pergunta começa uma nova conversa."
+
+msgid "Smooth"
+msgstr "Suavizar"
+
+msgid "Start a new conversation."
+msgstr "Começa uma nova conversa."
+
+msgid "Stop this answer. What it already changed can still be undone."
+msgstr "Para esta resposta. O que ela já mudou ainda pode ser desfeito."
+
+msgid "Stopped after %d actions. Ask again to go on."
+msgstr "Parou depois de %d ações. Pergunte de novo para continuar."
+
+msgid "Stopped."
+msgstr "Parou."
+
+msgid "Terrain"
+msgstr "Terreno"
+
+msgid "Texture Size"
+msgstr "Tamanho da Textura"
+
+msgid "Thank you for choosing Erethea Engine!"
+msgstr "Obrigado por escolher a Erethea Engine!"
+
+msgid "The downloaded update is damaged."
+msgstr "A atualização baixada está danificada."
+
+msgid "The editor's MCP server, through which Claude Code acts, couldn't start (%s). Change its port in Editor Settings > Erethea > MCP."
+msgstr "O servidor MCP do editor, por onde o Claude Code age, não conseguiu iniciar (%s). Mude a porta dele em Configurações do Editor > Erethea > MCP."
+
+msgid "The editor's tools (the Erethea MCP plugin) aren't loaded."
+msgstr "As ferramentas do editor (o plugin MCP da Erethea) não estão carregadas."
+
+msgid "The game ships NVIDIA's DLSS files, under NVIDIA's license: it asks for NVIDIA's attribution in the game's credits and for NVIDIA to be told before a commercial release. See \"DLSS\" in Erethea's README."
+msgstr "O jogo leva os arquivos do DLSS da NVIDIA, sob a licença da NVIDIA: ela pede o crédito da NVIDIA nos créditos do jogo e que a NVIDIA seja avisada antes de um lançamento comercial. Veja \"DLSS\" no README da Erethea."
+
+msgid "the secure connection failed"
+msgstr "a conexão segura falhou"
+
+msgid "Unchanged"
+msgstr "Sem mudança"
+
+msgid "Undo last answer"
+msgstr "Desfazer última resposta"
+
+msgid "Updated"
+msgstr "Atualizada"
+
+msgid "Warning"
+msgstr "Aviso"
+
+msgid "What one dab does at its center: meters of height for Raise and Lower, the share of the way for Smooth and Flatten, the weight added for the overlay."
+msgstr "O que uma pincelada faz no centro: metros de altura para Elevar e Abaixar, a fração do caminho para Suavizar e Aplainar, o peso somado para a camada de cima."
+
+msgid "Who answers. The keys and addresses are in Editor Settings > Erethea > Assistant."
+msgstr "Quem responde. As chaves e os endereços ficam em Configurações do Editor > Erethea > Assistant."
+
+msgid "You"
+msgstr "Você"

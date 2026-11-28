@@ -53,6 +53,11 @@ jobs:
       - name: Check that the rebrand script is fully applied
         run: python3 erethea/tools/rebrand.py --check
 
+      - name: Check that Erethea's editor texts are translated
+        run: |
+          git fetch --depth=1 origin upstream:refs/remotes/origin/upstream
+          python3 erethea/tools/translations.py --check
+
   erethea-installer:
     name: 🔥 Erethea installer
     needs: windows-build

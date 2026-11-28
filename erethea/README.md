@@ -41,6 +41,10 @@ python erethea/tools/rebrand.py --check
 O `--check` também roda no CI. Se uma regra parar de bater porque a Godot mudou
 o texto, ajuste a regra em `tools/rebrand.py`, nunca o arquivo de destino à mão.
 
+Rode também `python erethea/tools/translations.py --check` (veja "Textos do
+editor em português"): se a Godot mudou um texto que a Erethea também mexe, ele
+aponta o que traduzir.
+
 Depois de juntar uma versão nova da Godot, troque também `GODOT_BASE_VERSION`
 em `.github/workflows/erethea_reference_scene.yml` pela versão da Godot em que
 a Erethea passou a se basear (veja "Cena de referência").
@@ -1958,6 +1962,31 @@ Para ligar:
 
 Os passos só rodam com a variável `ARTIFACT_SIGNING_ENDPOINT` preenchida. Para
 desligar de novo, apague essa variável.
+
+## Textos do editor em português
+
+A Godot traduz o editor pelo Weblate dela, em
+`editor/translations/editor/<idioma>.po`, e o editor abre no idioma do sistema.
+Os textos que a Erethea acrescenta (painel de IA, terreno, verificações,
+atualização) ou que a marca troca ("About Erethea...") não estão lá, e
+apareciam em inglês. As traduções deles ficam em
+`erethea/translations/editor/pt_BR.po`, que o editor carrega junto com o da
+Godot (trechos `// Erethea:` em `editor/SCsub` e
+`editor/translations/editor_translation.cpp`). Separado assim, juntar a Godot
+não dá conflito com as traduções da Erethea.
+
+Um texto é da Erethea quando o código do editor o tem num `TTR()`, `TTRC()`,
+`RTR()` ou parecido e o código da Godot (o branch `upstream`) não tem. O
+script confere isso e o CI roda a conferência em todo PR:
+
+```sh
+python erethea/tools/translations.py --check    # falha se faltar tradução
+python erethea/tools/translations.py --update   # acrescenta os textos novos, vazios, e tira os que saíram
+```
+
+Depois do `--update`, traduza as linhas com `msgstr ""` no `pt_BR.po`. Os
+nomes das seções das Configurações do Editor (`Erethea > Assistant`) ficam
+como aparecem lá, em inglês.
 
 ## O que a marca troca e o que não troca
 
