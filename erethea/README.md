@@ -1916,6 +1916,17 @@ desenvolvimento (sem `BUILD_NAME=erethea-<versão>`) não procuram atualizaçõe
 O instalador deixa o que fez em `%TEMP%\erethea-update.log`, para descobrir por
 que uma atualização falhou.
 
+O aviso diz antes do clique o que vai acontecer (o tamanho do download e que a
+Erethea fecha para instalar, então é para salvar o trabalho). Durante o
+download ele mostra quanto já veio ("Baixando a atualização 4.8 beta · ...:
+45% (48 MiB de 107 MiB)..."). Se algo falha, o motivo fica escrito no canto até
+o próximo clique, em palavras e não em código de erro (sem internet, GitHub
+limitando, disco cheio, arquivo danificado), e o clique tenta de novo o que
+falhou. Se o Windows não abre o instalador baixado (o Controle Inteligente de
+Aplicativos e antivírus bloqueiam programas sem assinatura digital), o arquivo
+fica onde está, a dica diz onde, e o clique abre a pasta dele para rodá-lo à
+mão. Os motivos vêm de `EretheaUpdate::get_request_problem`.
+
 Quem está numa versão estável e quer também as versões com traço (como
 `4.9.0-beta.1`) liga, nas Configurações do Editor, a opção
 `erethea/update/prereleases`. Ela vem desligada: sem ela, os modos "Check

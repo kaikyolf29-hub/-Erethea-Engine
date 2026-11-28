@@ -95,14 +95,26 @@ msgstr "O Claude Code parou antes de responder: %s"
 msgid "Claude needs an Anthropic API key: set it in Editor Settings > Erethea > Assistant > Claude, or in the ANTHROPIC_API_KEY environment variable."
 msgstr "O Claude precisa de uma chave da API da Anthropic: coloque-a em Configurações do Editor > Erethea > Assistant > Claude, ou na variável de ambiente ANTHROPIC_API_KEY."
 
-msgid "Click to download and install the update."
-msgstr "Clique para baixar e instalar a atualização."
+msgid "Click to download the update (%s) and install it. Erethea closes to install it and opens again at the end, so save your work first."
+msgstr "Clique para baixar a atualização (%s) e instalá-la. A Erethea fecha para instalar e abre de novo no fim, então salve o seu trabalho antes."
+
+msgid "Click to try again."
+msgstr "Clique para tentar de novo."
 
 msgid "Copied Erethea editor version."
 msgstr "Versão do editor da Erethea copiada."
 
+msgid "Couldn't download the update: %s"
+msgstr "Não foi possível baixar a atualização: %s"
+
+msgid "Couldn't look for updates: %s"
+msgstr "Não foi possível procurar atualizações: %s"
+
 msgid "Couldn't reach %s: %s"
 msgstr "Não foi possível falar com %s: %s"
+
+msgid "couldn't save the file in %s. Is the disk full?"
+msgstr "não deu para salvar o arquivo em %s. O disco está cheio?"
 
 msgid "Couldn't send the question to %s (%s)."
 msgstr "Não foi possível enviar a pergunta para %s (%s)."
@@ -125,11 +137,20 @@ msgstr "Clique duas vezes numa cena para abri-la."
 msgid "Downloading update %s..."
 msgstr "Baixando a atualização %s..."
 
+msgid "Downloading update %s: %d%% (%s of %s)..."
+msgstr "Baixando a atualização %s: %d%% (%s de %s)..."
+
+msgid "Downloading update %s: %s..."
+msgstr "Baixando a atualização %s: %s..."
+
 msgid "Erase Overlay"
 msgstr "Apagar Camada de Cima"
 
 msgid "Erethea Checks"
 msgstr "Verificações da Erethea"
+
+msgid "Erethea closes to install the update when the download ends."
+msgstr "A Erethea fecha para instalar a atualização quando o download terminar."
 
 msgid "Erethea doesn't include NVIDIA's DLSS files: download them from NVIDIA as explained in Erethea's README."
 msgstr "A Erethea não inclui os arquivos do DLSS da NVIDIA: baixe-os da NVIDIA como explica o README da Erethea."
@@ -140,20 +161,26 @@ msgstr "A Erethea abriu o projeto no Modo de Recuperação, um modo especial que
 msgid "error %d"
 msgstr "erro %d"
 
-msgid "Failed to download the update. Error: %d."
-msgstr "Não foi possível baixar a atualização. Erro: %d."
-
-msgid "Failed to download the update. Response code: %d."
-msgstr "Não foi possível baixar a atualização. Código de resposta: %d."
-
-msgid "Failed to start the update installer. Error: %d."
-msgstr "Não foi possível abrir o instalador da atualização. Erro: %d."
+msgid "error %d."
+msgstr "erro %d."
 
 msgid "Files have been modified outside Erethea"
 msgstr "Arquivos foram modificados fora da Erethea"
 
 msgid "Flatten"
 msgstr "Aplainar"
+
+msgid "GitHub answered with code %d."
+msgstr "o GitHub respondeu com o código %d."
+
+msgid "GitHub is limiting downloads right now. Try again in a few minutes."
+msgstr "o GitHub está limitando os downloads agora. Tente de novo daqui a alguns minutos."
+
+msgid "GitHub took too long to answer."
+msgstr "o GitHub demorou demais para responder."
+
+msgid "GitHub's answer can't be read."
+msgstr "não deu para ler a resposta do GitHub."
 
 msgid "Ignis (this computer)"
 msgstr "Ignis (este computador)"
@@ -197,6 +224,9 @@ msgstr "Material"
 msgid "Minimize"
 msgstr "Minimizar"
 
+msgid "no internet connection, or GitHub didn't answer."
+msgstr "sem conexão com a internet, ou o GitHub não respondeu."
+
 msgid "nothing answers there"
 msgstr "nada responde lá"
 
@@ -208,6 +238,9 @@ msgstr "Nada a corrigir."
 
 msgid "OpenAI-compatible server"
 msgstr "Servidor compatível com a OpenAI"
+
+msgid "Opening the installer of update %s..."
+msgstr "Abrindo o instalador da atualização %s..."
 
 msgid "Paint Base Material"
 msgstr "Pintar Material de Base"
@@ -263,6 +296,9 @@ msgstr "Coloque o endereço do servidor, como http://127.0.0.1:1234/v1, em Confi
 msgid "Settings changed: the next question starts a new conversation."
 msgstr "As configurações mudaram: a próxima pergunta começa uma nova conversa."
 
+msgid "Smart App Control or an antivirus may block programs without a digital signature. The installer is in %s.\nClick to open its folder and run it yourself."
+msgstr "O Controle Inteligente de Aplicativos ou um antivírus pode bloquear programas sem assinatura digital. O instalador está em %s.\nClique para abrir a pasta dele e rodá-lo você mesmo."
+
 msgid "Smooth"
 msgstr "Suavizar"
 
@@ -287,8 +323,8 @@ msgstr "Tamanho da Textura"
 msgid "Thank you for choosing Erethea Engine!"
 msgstr "Obrigado por escolher a Erethea Engine!"
 
-msgid "The downloaded update is damaged."
-msgstr "A atualização baixada está danificada."
+msgid "the download was cut off."
+msgstr "o download foi interrompido."
 
 msgid "The editor's MCP server, through which Claude Code acts, couldn't start (%s). Change its port in Editor Settings > Erethea > MCP."
 msgstr "O servidor MCP do editor, por onde o Claude Code age, não conseguiu iniciar (%s). Mude a porta dele em Configurações do Editor > Erethea > MCP."
@@ -296,11 +332,20 @@ msgstr "O servidor MCP do editor, por onde o Claude Code age, não conseguiu ini
 msgid "The editor's tools (the Erethea MCP plugin) aren't loaded."
 msgstr "As ferramentas do editor (o plugin MCP da Erethea) não estão carregadas."
 
+msgid "the file arrived damaged (it isn't the same as the one on GitHub)."
+msgstr "o arquivo chegou danificado (não é igual ao do GitHub)."
+
+msgid "the file is no longer on GitHub."
+msgstr "o arquivo não está mais no GitHub."
+
 msgid "The game ships NVIDIA's DLSS files, under NVIDIA's license: it asks for NVIDIA's attribution in the game's credits and for NVIDIA to be told before a commercial release. See \"DLSS\" in Erethea's README."
 msgstr "O jogo leva os arquivos do DLSS da NVIDIA, sob a licença da NVIDIA: ela pede o crédito da NVIDIA nos créditos do jogo e que a NVIDIA seja avisada antes de um lançamento comercial. Veja \"DLSS\" no README da Erethea."
 
 msgid "the secure connection failed"
 msgstr "a conexão segura falhou"
+
+msgid "the secure connection to GitHub failed. Check the computer's date and time, and the antivirus or proxy."
+msgstr "a conexão segura com o GitHub falhou. Confira a data e a hora do computador, e o antivírus ou o proxy."
 
 msgid "Unchanged"
 msgstr "Sem mudança"
@@ -319,6 +364,9 @@ msgstr "O que uma pincelada faz no centro: metros de altura para Elevar e Abaixa
 
 msgid "Who answers. The keys and addresses are in Editor Settings > Erethea > Assistant."
 msgstr "Quem responde. As chaves e os endereços ficam em Configurações do Editor > Erethea > Assistant."
+
+msgid "Windows didn't open the installer of update %s."
+msgstr "O Windows não abriu o instalador da atualização %s."
 
 msgid "You"
 msgstr "Você"

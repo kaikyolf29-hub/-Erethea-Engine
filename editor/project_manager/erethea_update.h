@@ -57,6 +57,7 @@ public:
 		String page_url;
 		String installer_url;
 		String installer_sha256; // Empty when GitHub didn't give it.
+		int64_t installer_size = 0; // In bytes, 0 when GitHub didn't give it.
 		String label; // What people see, like "4.8 beta · 2026-11-28 · 0415c19f9".
 		bool prerelease = false;
 	};
@@ -97,4 +98,8 @@ public:
 	static bool can_install_update();
 	static String get_installer_download_path(const String &p_version);
 	static Error launch_installer(const String &p_path);
+
+	// Why a request to GitHub failed, in words for people, from the result
+	// of an HTTPRequest (HTTPRequest::Result) and the response code.
+	static String get_request_problem(int p_result, int p_response_code, const String &p_download_folder = String());
 };

@@ -35,6 +35,7 @@
 #include "core/os/time.h"
 #include "core/variant/dictionary.h"
 #include "core/version.h"
+#include "scene/main/http_request.h"
 
 static const String BUILD_NAME_PREFIX = "erethea-";
 
@@ -236,6 +237,7 @@ bool EretheaUpdate::find_newer_release(const Array &p_releases, const String &p_
 			const Dictionary asset = asset_item;
 			if (String(asset.get("name", "")) == INSTALLER_ASSET) {
 				r_release.installer_url = asset.get("browser_download_url", "");
+				r_release.installer_size = asset.get("size", 0);
 				const String digest = asset.get("digest", "");
 				if (digest.begins_with("sha256:")) {
 					r_release.installer_sha256 = digest.trim_prefix("sha256:").to_lower();
@@ -273,4 +275,39 @@ Error EretheaUpdate::launch_installer(const String &p_path) {
 	// What the installer did, to find out why an update failed.
 	args.push_back("/LOG=" + OS::get_singleton()->get_temp_path().path_join("erethea-update.log"));
 	return OS::get_singleton()->create_process(p_path, args);
+}
+
+String EretheaUpdate::get_request_problem(int p_result, int p_response_code, const String &p_download_folder) {
+	switch (p_result) {
+		case HTTPRequest::RESULT_SUCCESS: {
+			switch (p_response_code) {
+				case 403:
+				case 429:
+					return TTR("GitHub is limiting downloads right now. Try again in a few minutes.");
+				case 404:
+					return TTR("the file is no longer on GitHub.");
+				default:
+					return vformat(TTR("GitHub answered with code %d."), p_response_code);
+			}
+		}
+		case HTTPRequest::RESULT_CANT_CONNECT:
+		case HTTPRequest::RESULT_CANT_RESOLVE:
+		case HTTPRequest::RESULT_CONNECTION_ERROR:
+		case HTTPRequest::RESULT_NO_RESPONSE:
+			return TTR("no internet connection, or GitHub didn't answer.");
+		case HTTPRequest::RESULT_TLS_HANDSHAKE_ERROR:
+			return TTR("the secure connection to GitHub failed. Check the computer's date and time, and the antivirus or proxy.");
+		case HTTPRequest::RESULT_TIMEOUT:
+			return TTR("GitHub took too long to answer.");
+		case HTTPRequest::RESULT_DOWNLOAD_FILE_CANT_OPEN:
+		case HTTPRequest::RESULT_DOWNLOAD_FILE_WRITE_ERROR:
+			return vformat(TTR("couldn't save the file in %s. Is the disk full?"), p_download_folder);
+		case HTTPRequest::RESULT_BODY_SIZE_LIMIT_EXCEEDED:
+		case HTTPRequest::RESULT_BODY_DECOMPRESS_FAILED:
+		case HTTPRequest::RESULT_CHUNKED_BODY_SIZE_MISMATCH:
+		case HTTPRequest::RESULT_REDIRECT_LIMIT_REACHED:
+			return TTR("the download was cut off.");
+		default:
+			return vformat(TTR("error %d."), p_result);
+	}
 }
