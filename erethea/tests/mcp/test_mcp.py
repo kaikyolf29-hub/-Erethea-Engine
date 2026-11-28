@@ -52,7 +52,57 @@ EXPECTED_TOOLS = {
     "list_files",
     "read_file",
     "edit_file",
+    "run_script",
+    "undo",
+    "redo",
 }
+
+# run_script: lines of code, run in the editor with the scene being edited.
+RUN_LINES = """var box = scene.get_node("Box")
+box.position.y = 2.0
+var marker = Marker3D.new()
+marker.name = "Marker"
+scene.add_child(marker)
+scene.get_node("ToFree").free()
+var file = FileAccess.open("res://mcp_test/notes.txt", FileAccess.WRITE)
+file.store_string("written by run_script")
+file = null
+file = FileAccess.open("res://mcp_test/data.json", FileAccess.WRITE)
+file.store_string("{\\"version\\": 2}")
+file = null
+DirAccess.remove_absolute(ProjectSettings.globalize_path("res://mcp_test/old.txt"))
+print("ERETHEA_RUN_LINES ", box.position.y)
+return {"children": scene.get_child_count()}
+"""
+
+# An EditorScript without @tool, with an error on line 5.
+RUN_EDITOR_SCRIPT = """extends EditorScript
+
+func _run():
+    print("ERETHEA_EDITOR_SCRIPT ", get_scene().name)
+    var nothing = null
+    nothing.call("missing")
+"""
+
+# A script for --script, as the Fornalha's montar.gd: it builds a scene file.
+RUN_SCENE_TREE = """extends SceneTree
+
+
+func _init() -> void:
+\tvar root := Node3D.new()
+\troot.name = "Built"
+\tvar mesh := MeshInstance3D.new()
+\tmesh.name = "Mesh"
+\tmesh.mesh = BoxMesh.new()
+\troot.add_child(mesh)
+\tmesh.owner = root
+\tvar packed := PackedScene.new()
+\tpacked.pack(root)
+\tResourceSaver.save(packed, "res://mcp_test/built.tscn")
+\troot.free()
+\tprint("ERETHEA_SCENE_TREE_SCRIPT done")
+\tquit(0)
+"""
 
 BOX_SCRIPT = """extends MeshInstance3D
 
@@ -500,6 +550,99 @@ def check_connections_and_imports(mcp, project, window):
     check("instanced scene" in text, "but set_node_properties doesn't change it")
 
 
+def node_property(mcp, node, name):
+    return mcp.data("get_node_properties", {"node": node, "properties": [name]})["properties"][name]
+
+
+def check_run_script(mcp, project):
+    print("Scripts run by the agent")
+    mcp.data("create_node", {"type": "Node3D", "name": "ToFree"})
+    (project / "mcp_test" / "data.json").write_text('{"version": 1}', encoding="utf-8")
+    (project / "mcp_test" / "old.txt").write_text("old", encoding="utf-8")
+    time.sleep(1.1)
+
+    result, text = mcp.call("run_script", {"source": RUN_LINES})
+    run = result.get("structuredContent") or json.loads(text)
+    check(run["form"] == "lines" and run["errors"] == [], "plain lines of code ran without errors")
+    check(run["returned"] == {"children": run["returned"]["children"]}, f"and returned a value ({run['returned']})")
+    check("ERETHEA_RUN_LINES 2" in run["output"], "the result has what it printed")
+    nodes = run["nodes"]
+    check(nodes["added"] == ["Marker"] and nodes.get("owners_set") == 1, "the added node got the scene as owner")
+    check(nodes["removed"] == ["ToFree"], "the freed node is listed")
+    check(
+        any(entry["node"] == "Box" and "transform" in entry["properties"] for entry in nodes["changed"]),
+        f"Box's transform changed ({nodes['changed']})",
+    )
+    files = {entry["path"]: entry["change"] for entry in run["files"]}
+    check(
+        files
+        == {
+            "res://mcp_test/notes.txt": "created",
+            "res://mcp_test/data.json": "modified",
+            "res://mcp_test/old.txt": "deleted",
+        },
+        f"the files it created, changed and deleted ({files})",
+    )
+    check(run["undo"] == "MCP: run_script", "all of it is one undoable action")
+    check(node_property(mcp, "Box", "position") == "Vector3(0, 2, 0)", "Box moved up")
+
+    undone = mcp.data("undo")
+    check(undone["undone"] == "MCP: run_script", "undo undoes the script")
+    check(node_property(mcp, "Box", "position") == "Vector3(0, 0.5, 0)", "Box is back")
+    tree = mcp.data("get_scene_tree")["root"]
+    check(find_node(tree, "Marker") is None and find_node(tree, "ToFree") is not None, "Marker is gone, ToFree is back")
+    check(not (project / "mcp_test" / "notes.txt").exists(), "notes.txt is gone")
+    check(
+        (project / "mcp_test" / "data.json").read_text(encoding="utf-8") == '{"version": 1}', "data.json is as before"
+    )
+    check((project / "mcp_test" / "old.txt").read_text(encoding="utf-8") == "old", "old.txt is back")
+    redone = mcp.data("redo")
+    check(redone["redone"] == "MCP: run_script", "redo does it again")
+    tree = mcp.data("get_scene_tree")["root"]
+    check(find_node(tree, "Marker") is not None and find_node(tree, "ToFree") is None, "Marker is back, ToFree gone")
+    check(node_property(mcp, "Box", "position") == "Vector3(0, 2, 0)", "Box is up again")
+    check(
+        (project / "mcp_test" / "notes.txt").exists() and not (project / "mcp_test" / "old.txt").exists(), "files too"
+    )
+    mcp.data("undo")
+
+    result, text = mcp.call("run_script", {"source": RUN_EDITOR_SCRIPT}, expect_error=True)
+    run = result.get("structuredContent") or json.loads(text)
+    check(run["form"] == "editor_script" and "ERETHEA_EDITOR_SCRIPT Main" in run["output"], "an EditorScript ran")
+    check(
+        run["errors"] and run["errors"][0].get("line") == 6,
+        f"its error points at its own line 6 ({run['errors'][:1]})",
+    )
+    check(run["undo"] is None, "it changed nothing, so there's nothing to undo")
+    result, text = mcp.call("run_script", {"source": "var = 1"}, expect_error=True)
+    run = result.get("structuredContent") or json.loads(text)
+    check(run["ran"] is False and run["errors"][0]["line"] == 1, "code that doesn't compile doesn't run")
+    _, text = mcp.call("run_script", {"source": "extends Node\nfunc _ready():\n\tpass\n"}, expect_error=True)
+    check("EditorScript" in text, "a script of another kind is refused, and the error says which kinds run")
+
+    # A SceneTree script, run as with --script, writes an open scene's file:
+    # the editor reloads it.
+    mcp.data("create_scene", {"path": "res://mcp_test/built.tscn"})
+    mcp.data("write_script", {"path": "res://mcp_test/montar.gd", "source": RUN_SCENE_TREE})
+    time.sleep(1.1)
+    result, text = mcp.call("run_script", {"path": "res://mcp_test/montar.gd"}, timeout=90)
+    run = result.get("structuredContent") or json.loads(text)
+    check(run["form"] == "scene_tree" and run["exit_code"] == 0, "a SceneTree script ran in a separate process")
+    check("ERETHEA_SCENE_TREE_SCRIPT done" in run["output"], "with its output")
+    files = {entry["path"]: entry["change"] for entry in run["files"]}
+    check(files == {"res://mcp_test/built.tscn": "modified"}, f"it wrote built.tscn ({files})")
+    check(run.get("scenes_reloaded") == ["res://mcp_test/built.tscn"], "which the editor reloads")
+    deadline = time.time() + 20
+    built = None
+    while time.time() < deadline and not built:
+        time.sleep(0.5)
+        built = find_node(mcp.data("get_scene_tree")["root"], "Mesh")
+    check(built is not None, "the open scene shows what the script built")
+    check(mcp.data("undo")["undone"] == "MCP: run_script", "and undo puts the file back")
+    check("Mesh" not in (project / "mcp_test" / "built.tscn").read_text(encoding="utf-8"), "as it was")
+    mcp.data("open_scene", {"path": "res://mcp_test/main.tscn"})
+
+
 def wait_until_ready(mcp, editor, timeout):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -662,6 +805,7 @@ def run_checks(mcp, project, window, out):
     check_connections_and_imports(mcp, project, window)
     check_file_being_written(mcp, project)
     check_file_added_in_the_second_of_a_scan(mcp, project)
+    check_run_script(mcp, project)
 
     print("Checks before export")
     report = mcp.data("check_export")

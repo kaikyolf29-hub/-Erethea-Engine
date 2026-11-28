@@ -33,6 +33,7 @@
 #include "../erethea_mcp_values.h"
 #include "erethea_mcp_file_tools.h"
 #include "erethea_mcp_scene_tools.h"
+#include "erethea_mcp_script_runner.h"
 
 #include "core/config/project_settings.h"
 #include "core/crypto/crypto_core.h"
@@ -50,6 +51,7 @@
 #include "editor/debugger/script_editor_debugger.h"
 #include "editor/editor_interface.h"
 #include "editor/editor_node.h"
+#include "editor/editor_undo_redo_manager.h"
 #include "editor/file_system/editor_file_system.h"
 #include "editor/run/editor_run_bar.h"
 #include "editor/scene/3d/node_3d_editor_plugin.h"
@@ -144,6 +146,15 @@ static const EretheaMcpToolSpec TOOL_SPECS[] = {
 	{ "take_screenshot", "Screenshot", true, false,
 			"Takes a screenshot as a PNG image: of the running game (target \"game\", the default while it runs), of the whole editor window (\"editor\"), or of the editor's 3D or 2D view (\"3d\", \"2d\", which switch the editor to that view). For the 3D view, camera_position and camera_target move its camera first, to look at something up close, such as a character's hair; the view stays there.",
 			R"({"type": "object", "properties": {"target": {"type": "string", "enum": ["game", "editor", "3d", "2d"]}, "max_size": {"type": "integer", "minimum": 64, "maximum": 4096, "description": "Largest side in pixels (default 1280)."}, "camera_position": {"description": "Where the 3D view's camera goes, as [x, y, z] or \"Vector3(x, y, z)\" in meters (default: where it is). Implies target \"3d\"."}, "camera_target": {"description": "The point it looks at, as [x, y, z] or \"Vector3(x, y, z)\" (default: the point the view orbits). Implies target \"3d\"."}}})" },
+	{ "run_script", "Run GDScript", false, true,
+			"Runs GDScript with the editor's full access, as one undoable action (Ctrl+Z undoes it all). Three forms: plain lines of code (no extends), run as a function where scene is the scene being edited and return sends a value back; an EditorScript (extends EditorScript, with func _run(); get_scene() is the scene being edited); or a script that extends SceneTree with _init(), made for --script, such as the Fornalha's montar.gd, which runs in a separate headless process as on the command line (up to 55 seconds). Returns what it printed, its errors with their line, the returned value, and what it changed: files created, modified or deleted, and nodes added, removed, moved or changed in the scene being edited. Nodes it adds without an owner get the scene as owner, so they're saved. The undo covers the scene's nodes and the project's scenes, resources, scripts and text files up to 8 MB (other files it changes are listed as not undoable); changes made inside a resource that a node keeps aren't undone. Open scenes whose file it wrote are reloaded, unless they have unsaved changes. Code in the editor runs on its main thread: a script that never ends freezes the editor.",
+			R"({"type": "object", "properties": {"source": {"type": "string", "description": "The code: plain lines, an EditorScript or a SceneTree script."}, "path": {"type": "string", "description": "Or a .gd file of the project to run, such as \"res://Scripts/fornalha/montar.gd\"."}}})" },
+	{ "undo", "Undo", false, false,
+			"Undoes the editor's last action, as Ctrl+Z does: the newest of the scene being edited and of the whole editor (such as the files that run_script wrote). Returns its name. The changes of the MCP tools are named \"MCP: ...\".",
+			R"({"type": "object", "properties": {}})" },
+	{ "redo", "Redo", false, false,
+			"Does again the action that undo undid, as Ctrl+Shift+Z does, and returns its name.",
+			R"({"type": "object", "properties": {}})" },
 	{ "rescan_files", "Rescan files", false, false,
 			"Makes the editor look for files added or changed outside it, such as assets from Fornalha, and import them.",
 			R"({"type": "object", "properties": {}})" },
@@ -220,6 +231,20 @@ bool EretheaMcpPlugin::_call_tool(const String &p_name, const Dictionary &p_argu
 	if (p_name == "take_screenshot") {
 		return _take_screenshot(p_arguments, p_can_wait, r_result, r_pending_id);
 	}
+	if (p_name == "run_script") {
+		if (script_runner->run(p_arguments, r_result)) {
+			return true;
+		}
+		if (!p_can_wait) {
+			// Left to finish, with nobody to tell.
+			r_result = EretheaMcpToolResult::error("A SceneTree script runs in a separate process, which can't be waited for in a batch. It was started; get_errors and list_files show what it did.");
+			script_call_id = 0;
+			return true;
+		}
+		script_call_id = ++last_call_id;
+		r_pending_id = script_call_id;
+		return false;
+	}
 #ifdef MODULE_ERETHEA_AGENT_TEST_ENABLED
 	if (p_name == "run_test") {
 		return _run_test(p_arguments, p_can_wait, r_result, r_pending_id);
@@ -257,6 +282,8 @@ bool EretheaMcpPlugin::_call_tool(const String &p_name, const Dictionary &p_argu
 		r_result = _run_game(p_arguments);
 	} else if (p_name == "stop_game") {
 		r_result = _stop_game();
+	} else if (p_name == "undo" || p_name == "redo") {
+		r_result = _undo_redo(p_name == "redo");
 	} else if (p_name == "get_errors") {
 		r_result = _get_errors(p_arguments);
 	} else if (p_name == "rescan_files") {
@@ -886,6 +913,22 @@ EretheaMcpToolResult EretheaMcpPlugin::_check_export(const Dictionary &p_argumen
 }
 #endif
 
+EretheaMcpToolResult EretheaMcpPlugin::_undo_redo(bool p_redo) {
+	EditorUndoRedoManager *undo_redo = EditorUndoRedoManager::get_singleton();
+	String action = p_redo ? String() : undo_redo->get_current_action_name();
+	if (!(p_redo ? undo_redo->redo() : undo_redo->undo())) {
+		return EretheaMcpToolResult::error(p_redo ? "Nothing to redo." : "Nothing to undo.");
+	}
+	if (p_redo) {
+		action = undo_redo->get_current_action_name();
+	}
+	Dictionary result;
+	result[p_redo ? "redone" : "undone"] = action;
+	result["can_undo"] = undo_redo->has_undo();
+	result["can_redo"] = undo_redo->has_redo();
+	return EretheaMcpToolResult::object(result);
+}
+
 EretheaMcpToolResult EretheaMcpPlugin::_stop_game() {
 	EditorRunBar *run_bar = EditorRunBar::get_singleton();
 	const bool was_playing = run_bar->is_playing();
@@ -1008,6 +1051,13 @@ void EretheaMcpPlugin::_notification(int p_what) {
 				}
 				_process_screenshots();
 				_process_tests();
+				if (script_runner->is_running()) {
+					EretheaMcpToolResult script_result;
+					if (script_runner->process(script_result) && script_call_id != 0) {
+						_finish_call(script_call_id, script_result);
+						script_call_id = 0;
+					}
+				}
 			}
 		} break;
 
@@ -1035,6 +1085,8 @@ EretheaMcpPlugin::EretheaMcpPlugin() {
 	error_handler.userdata = this;
 	add_error_handler(&error_handler);
 
+	script_runner = memnew(EretheaMcpScriptRunner);
+
 	set_process_internal(true);
 	singleton = this;
 }
@@ -1045,4 +1097,5 @@ EretheaMcpPlugin::~EretheaMcpPlugin() {
 	}
 	remove_error_handler(&error_handler);
 	server.stop();
+	memdelete(script_runner);
 }

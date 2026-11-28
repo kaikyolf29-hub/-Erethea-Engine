@@ -797,6 +797,8 @@ claude mcp add --transport http erethea http://127.0.0.1:11481/mcp
 | `get_errors` | Erros, avisos e `print` do editor e do jogo, a partir de um ponto |
 | `take_screenshot` | Captura do jogo, do editor ou da vista 2D ou 3D, em PNG; na vista 3D, `camera_position` e `camera_target` põem a câmera onde o agente quiser |
 | `run_test` | Joga o jogo no modo de teste e devolve o relatório (veja abaixo); sem janela não desenha, e o relatório diz isso |
+| `run_script` | Roda GDScript com acesso total ao editor, como uma ação só de desfazer (veja abaixo) |
+| `undo`, `redo` | Desfaz e refaz a última ação do editor, como Ctrl+Z e Ctrl+Shift+Z |
 | `rescan_files` | Faz o editor ver arquivos criados fora dele |
 | `check_export` | Roda as validações antes de exportar (veja abaixo) |
 | `build_fornalha_scenes` | Monta as cenas do jogo pelo `game.project.json` (veja abaixo) |
@@ -819,6 +821,33 @@ para esse ponto, sem cena nem script de câmera; a vista fica lá depois. O
 `run_test` sem janela (o padrão) não desenha nada, então não devolve captura nem
 números de desenho, e o relatório diz isso em `note`; pedir `screenshots` já
 roda com janela.
+
+**Rodar GDScript (`run_script`).** É o "rodar Python" da Unreal para a
+Erethea: o agente manda código (`source`) ou um arquivo do projeto (`path`) e
+ele roda com acesso a tudo (cenas, recursos, arquivos, `EditorInterface`).
+Três formas:
+
+- **linhas soltas** (sem `extends`): viram o corpo de uma função em que `scene`
+  é a cena aberta; `return` devolve um valor para o agente;
+- **`EditorScript`** (`extends EditorScript` com `func _run()`), a forma da
+  Godot para scripts do editor (o `@tool` é posto se faltar);
+- **`extends SceneTree`** com `_init()`, feito para `--script`, como o
+  `montar.gd` da Fornalha: roda num processo separado sem janela, igual à linha
+  de comando, e a resposta vem quando ele termina (até 55 s).
+
+A resposta traz o que ele imprimiu, os erros com a linha do próprio script, o
+valor devolvido e o que mudou: arquivos criados, mudados e apagados, e nós
+adicionados, removidos, movidos ou com propriedades novas na cena aberta. Nó
+adicionado sem dono ganha a cena como dona, para ser salvo. **Tudo vira uma ação
+só no histórico** (`MCP: run_script`): Ctrl+Z, ou a ferramenta `undo`, desfaz os
+nós e os arquivos juntos, e `redo` refaz. Para desfazer, o editor lê antes os
+arquivos de cena, recurso, script e texto do projeto (até 8 MB cada, 256 MB no
+total); outros arquivos que o script mudar (imagens, modelos) aparecem em
+`files_not_undoable`. Mudança feita dentro de um recurso que um nó usa (mexer no
+`BoxMesh` em vez de trocar o `mesh`) não é desfeita. Cena aberta cujo arquivo o
+script gravou é recarregada, a não ser que tenha mudanças não salvas. O código
+das duas primeiras formas roda na linha principal do editor: um script que nunca
+termina trava o editor.
 
 **Segurança.** O servidor só escuta em `127.0.0.1`, recusa pedidos com `Host`
 ou `Origin` que não sejam da própria máquina (o que impede um site aberto no
@@ -849,7 +878,12 @@ importado inteiro, sem erro. Também instancia um personagem (um `.gltf` com um
 osso, `Hips`, e uma animação, `walk`) e confere que `include_instances` mostra o
 `AnimationPlayer` e o `Skeleton3D` com esses nomes e que dá para ler mas não
 mudar o que tem dentro; com janela, tira capturas da vista 3D de perto e de
-cima e confere que são diferentes e que a vista ficou onde foi posta. O CI roda no Linux sem janela e com janela (Xvfb e lavapipe, onde as
+cima e confere que são diferentes e que a vista ficou onde foi posta. O
+`run_script` roda linhas soltas que movem um nó, adicionam outro, apagam um
+terceiro e criam, mudam e apagam arquivos, e o teste confere a resposta, o
+`undo` (tudo volta) e o `redo`; roda um `EditorScript` com erro (a linha tem que
+ser a do script), código que não compila e um script `extends SceneTree` que
+grava uma cena aberta (o editor a recarrega e o `undo` devolve o arquivo). O CI roda no Linux sem janela e com janela (Xvfb e lavapipe, onde as
 capturas têm que ser imagens de verdade) e no Windows sem janela. As capturas
 e os logs ficam no artefato `erethea-mcp-linux`.
 

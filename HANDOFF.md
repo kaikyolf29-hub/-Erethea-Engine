@@ -197,6 +197,17 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
   - **Falta da parte 1:** lançar a `4.8.0-beta.1` depois do PR do nome curto
     (`publish` marcado, `test_build` desmarcado) e mandar ao Kaiky o link do
     instalador.
+  - **Parte 2, `run_script` (branch local `erethea-run-script`; PR só
+    depois da `4.8.0-beta.1`):** ferramenta `run_script`
+    (`source` ou `path`; linhas soltas com `scene` e `return`, `EditorScript`,
+    ou `extends SceneTree` num processo separado como o `--script`), e as
+    ferramentas `undo` e `redo`. O desfazer vem de uma foto antes da execução
+    (`modules/erethea_mcp/editor/erethea_mcp_script_runner.cpp`): arquivos de
+    texto e recurso até 8 MB e os nós da cena aberta (propriedades guardadas,
+    pai, nome; um `PackedScene` para refazer nós que o script liberou). Quando
+    sair, mandar à Fornalha: nome `run_script`, argumentos `source` ou `path`,
+    e a resposta (`form`, `output`, `errors`, `returned`, `files`,
+    `files_not_undoable`, `nodes`, `scenes_reloaded`, `undo`, `exit_code`).
 - **PRs abertos**: nenhum. Regra para os próximos: merge um
   por vez, com o CI inteiro verde e conferindo conflito com o `main` antes;
   se conflitar, junte o `main`, valide o `doc/classes/ProjectSettings.xml` com
