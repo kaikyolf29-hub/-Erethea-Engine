@@ -167,7 +167,18 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
     `run_test` sem janela põe `note` no relatório dizendo que não desenhou, e
     pedir `screenshots` já roda com janela. Quando sair, dizer à Fornalha os
     nomes exatos (`include_instances`, `in_instance`, `animations`, `bones`,
-    `camera_position`, `camera_target`, `note`).
+    `camera_position`, `camera_target`, `note`). No mesmo PR, outra correção
+    genérica no `editor_file_system.cpp` (vale propor à Godot): a hora de uma
+    pasta conta segundos inteiros, então um arquivo criado numa pasta no mesmo
+    segundo de uma procura nela deixava a pasta com a hora que a procura viu, e
+    as procuras seguintes pulavam a pasta: o modelo nunca era importado, nem
+    com `rescan_files` (apareceu no teste do `run_script`, depois de um script
+    mexer no editor). Agora uma pasta que mudou nos últimos 2 s é lida de novo
+    na procura seguinte, um segundo depois (com o mesmo limite de 30 vezes dos
+    arquivos, e não na primeira procura). O teste do MCP cria o arquivo nesse
+    mesmo segundo e falha sem a correção. E o teste do terreno da importação da
+    Fornalha desliga a construção automática: ela corria contra o
+    `build_fornalha_scenes` do teste (falhou duas vezes seguidas aqui).
   - **Falta da parte 1:** lançar a 1.0.4 depois dos PRs do cabelo e da
     conferência.
 - **PRs abertos**: nenhum. Regra para os próximos: merge um
