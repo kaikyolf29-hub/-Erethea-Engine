@@ -221,6 +221,20 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
     `times` tira uma captura por instante da pose (até 8, só com janela) e
     devolve a pose do personagem depois. Testada sem e com janela no teste do
     MCP (humanoide de 19 ossos, aceno, braço levantado).
+  - **Parte 2, cena inteira conferida pelo agente (branch local
+    `erethea-scene-check`, sobre o da animação; PR depois dele):** ferramenta
+    `check_scene` (`modules/erethea_mcp/editor/erethea_mcp_scene_check.cpp`)
+    que lê o `ai/contrato_da_engine.json` da Fornalha e mede a cena (aberta ou
+    lida do arquivo, descendo nas instâncias): `personagens_presentes`,
+    `animacoes_ligadas`, `esqueleto_bate` (ossos do tipo, dedos por mão,
+    trilhas com ossos que existem), `objetos_presentes`, `mapa_montado` (chão
+    cobrindo o mapa de `tamanho_m`, 21 × 21 pontos, buracos listados); `estilo`,
+    `referencia` e `sem_erros` vêm com `ok: null` e a chamada a fazer.
+    `take_screenshot` ganhou `save_to` (PNG do projeto em tamanho cheio, um por
+    segundo com poses) para o `check_style` e o `compare_reference` da Fornalha,
+    que leem arquivo. Quando sair, mandar à Fornalha: `check_scene` (`scene`,
+    `contract`; resposta `criteria` com `id`, `asks`, `ok`, `next`, e `passed`,
+    `failed`, `to_measure`, `summary`) e `save_to`.
 - **PRs abertos**: nenhum. Regra para os próximos: merge um
   por vez, com o CI inteiro verde e conferindo conflito com o `main` antes;
   se conflitar, junte o `main`, valide o `doc/classes/ProjectSettings.xml` com

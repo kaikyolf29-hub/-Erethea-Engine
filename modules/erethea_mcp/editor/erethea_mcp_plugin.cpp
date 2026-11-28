@@ -33,6 +33,7 @@
 #include "../erethea_mcp_values.h"
 #include "erethea_mcp_animation_tools.h"
 #include "erethea_mcp_file_tools.h"
+#include "erethea_mcp_scene_check.h"
 #include "erethea_mcp_scene_tools.h"
 #include "erethea_mcp_script_runner.h"
 
@@ -77,7 +78,8 @@ static const char *INSTRUCTIONS = "Erethea Engine editor (a fork of Godot 4). Th
 								  "write_script and attach_script, save_scene, run_game, get_errors and take_screenshot, stop_game; check_export before exporting. "
 								  "create_animation makes a character's animation from key poses, and take_screenshot with character and animation shows it. "
 								  "list_files, read_file and edit_file read the project's files and change scripts and other text files. "
-								  "In projects made with Fornalha, build_fornalha_scenes builds the game's scenes from game.project.json. "
+								  "In projects made with Fornalha, build_fornalha_scenes builds the game's scenes from game.project.json, "
+								  "and check_scene measures a scene against the Fornalha's contract (characters, animations, bones, objects, ground). "
 								  "Node paths are relative to the root of the scene being edited, which is \".\". "
 #ifdef MODULE_ERETHEA_AGENT_TEST_ENABLED
 								  "run_test plays the game for some seconds while pressing its controls, and reports its errors, frame rate and how far the player went. "
@@ -146,8 +148,8 @@ static const EretheaMcpToolSpec TOOL_SPECS[] = {
 			"Reads the errors and warnings of the editor and of the game run from it, oldest first, with their file and line when known. Pass the returned next as since to get only newer ones. With include_output, also returns what the game prints.",
 			R"({"type": "object", "properties": {"since": {"type": "integer", "description": "Only entries after this id, such as the next of an earlier call."}, "include_output": {"type": "boolean", "description": "Also the game's prints (default false)."}, "limit": {"type": "integer", "minimum": 1, "description": "At most this many entries, the newest (default 100)."}}})" },
 	{ "take_screenshot", "Screenshot", true, false,
-			"Takes a screenshot as a PNG image: of the running game (target \"game\", the default while it runs), of the whole editor window (\"editor\"), or of the editor's 3D or 2D view (\"3d\", \"2d\", which switch the editor to that view). For the 3D view, camera_position and camera_target move its camera first, to look at something up close, such as a character's hair; the view stays there. With character and animation, the 3D view shows that character in the animation's pose at each of the given seconds, one image each (by default framed three-quarters from its front), and its pose is put back afterwards: to look at an animation made with create_animation before using it.",
-			R"({"type": "object", "properties": {"target": {"type": "string", "enum": ["game", "editor", "3d", "2d"]}, "max_size": {"type": "integer", "minimum": 64, "maximum": 4096, "description": "Largest side in pixels (default 1280, or 640 with several seconds)."}, "camera_position": {"description": "Where the 3D view's camera goes, as [x, y, z] or \"Vector3(x, y, z)\" in meters (default: where it is). Implies target \"3d\"."}, "camera_target": {"description": "The point it looks at, as [x, y, z] or \"Vector3(x, y, z)\" (default: the point the view orbits). Implies target \"3d\"."}, "character": {"type": "string", "description": "Path of a character of the scene being edited, for animation."}, "animation": {"type": "string", "description": "Name of an animation of the character's AnimationPlayer, or an animation file (.tres, .res) such as the one create_animation writes. Implies target \"3d\"."}, "times": {"type": "array", "items": {"type": "number"}, "maxItems": 8, "description": "Seconds of the animation to show (default: 4, from its start to its end)."}}})" },
+			"Takes a screenshot as a PNG image: of the running game (target \"game\", the default while it runs), of the whole editor window (\"editor\"), or of the editor's 3D or 2D view (\"3d\", \"2d\", which switch the editor to that view). For the 3D view, camera_position and camera_target move its camera first, to look at something up close, such as a character's hair; the view stays there. With character and animation, the 3D view shows that character in the animation's pose at each of the given seconds, one image each (by default framed three-quarters from its front), and its pose is put back afterwards: to look at an animation made with create_animation before using it. save_to also writes each image to a PNG file of the project, at full size, for tools that read files, such as the Fornalha's check_style and compare_reference.",
+			R"({"type": "object", "properties": {"target": {"type": "string", "enum": ["game", "editor", "3d", "2d"]}, "max_size": {"type": "integer", "minimum": 64, "maximum": 4096, "description": "Largest side in pixels (default 1280, or 640 with several seconds)."}, "camera_position": {"description": "Where the 3D view's camera goes, as [x, y, z] or \"Vector3(x, y, z)\" in meters (default: where it is). Implies target \"3d\"."}, "camera_target": {"description": "The point it looks at, as [x, y, z] or \"Vector3(x, y, z)\" (default: the point the view orbits). Implies target \"3d\"."}, "character": {"type": "string", "description": "Path of a character of the scene being edited, for animation."}, "animation": {"type": "string", "description": "Name of an animation of the character's AnimationPlayer, or an animation file (.tres, .res) such as the one create_animation writes. Implies target \"3d\"."}, "times": {"type": "array", "items": {"type": "number"}, "maxItems": 8, "description": "Seconds of the animation to show (default: 4, from its start to its end)."}, "save_to": {"type": "string", "description": "A .png file of the project to save the screenshot to, such as \"res://.erethea/capturas/vista.png\" (a folder starting with a dot isn't imported). With several seconds, each image gets the second in its name: vista_1.5s.png."}}})" },
 	{ "run_script", "Run GDScript", false, true,
 			"Runs GDScript with the editor's full access, as one undoable action (Ctrl+Z undoes it all). Three forms: plain lines of code (no extends), run as a function where scene is the scene being edited and return sends a value back; an EditorScript (extends EditorScript, with func _run(); get_scene() is the scene being edited); or a script that extends SceneTree with _init(), made for --script, such as the Fornalha's montar.gd, which runs in a separate headless process as on the command line (up to 55 seconds). Returns what it printed, its errors with their line, the returned value, and what it changed: files created, modified or deleted, and nodes added, removed, moved or changed in the scene being edited. Nodes it adds without an owner get the scene as owner, so they're saved. The undo covers the scene's nodes and the project's scenes, resources, scripts and text files up to 8 MB (other files it changes are listed as not undoable); changes made inside a resource that a node keeps aren't undone. Open scenes whose file it wrote are reloaded, unless they have unsaved changes. Code in the editor runs on its main thread: a script that never ends freezes the editor.",
 			R"({"type": "object", "properties": {"source": {"type": "string", "description": "The code: plain lines, an EditorScript or a SceneTree script."}, "path": {"type": "string", "description": "Or a .gd file of the project to run, such as \"res://Scripts/fornalha/montar.gd\"."}}})" },
@@ -163,6 +165,9 @@ static const EretheaMcpToolSpec TOOL_SPECS[] = {
 	{ "rescan_files", "Rescan files", false, false,
 			"Makes the editor look for files added or changed outside it, such as assets from Fornalha, and import them.",
 			R"({"type": "object", "properties": {}})" },
+	{ "check_scene", "Check the scene", true, false,
+			"Checks a whole scene against the Fornalha's contract (res://ai/contrato_da_engine.json, its conferencia_da_cena), inside its instanced scenes too: each character made in the Fornalha is there with its model (personagens_presentes), its AnimationPlayer has the animations the game needs with these names (animacoes_ligadas), its skeleton has the contract's bones, five fingers per hand where the contract asks, and its animations move only bones it has (esqueleto_bate), the objects made (Items/, Weapons/) are there (objetos_presentes), and the ground covers the map without holes (mapa_montado). Each criterion has ok (true or false), what was found, what's missing and next, what to do. The criteria that only a picture or a game run measures (estilo, referencia, sem_erros) have ok null and next names the call: take_screenshot with save_to, then the Fornalha's check_style or compare_reference with that file; run_test. Use it after building a scene (run_script, create_node), fix what fails and check again.",
+			R"({"type": "object", "properties": {"scene": {"type": "string", "description": "The scene to check, such as \"res://principal.tscn\" (default: the scene being edited). Another scene is read from its file, without opening it."}, "contract": {"type": "string", "description": "The contract (default res://ai/contrato_da_engine.json)."}}})" },
 #ifdef MODULE_ERETHEA_AGENT_TEST_ENABLED
 	{ "run_test", "Test the game", false, false,
 			"Plays the game in test mode for some seconds and waits for its report: errors and warnings (with the script line), frame rate (average, minimum, 1% low), drawing numbers, and the player (the first node in the \"player\" group): where it started and ended and whether it fell off the world. While it plays, it presses the controls given in inputs, or, without them, each input action of the project in turn (in projects made with Fornalha, the Fornalha's walk: forward, jump, turn, attack). Saved files are tested, so the editor saves the open scenes first, as for run_game. In a window, it also takes screenshots at the given seconds and returns the last one; without a window (headless) nothing is drawn, so there are no screenshots and no drawing numbers, and the report says so.",
@@ -259,6 +264,8 @@ bool EretheaMcpPlugin::_call_tool(const String &p_name, const Dictionary &p_argu
 		r_result = _get_editor_state();
 	} else if (p_name == "get_scene_tree") {
 		r_result = EretheaMcpSceneTools::get_scene_tree(p_arguments);
+	} else if (p_name == "check_scene") {
+		r_result = EretheaMcpSceneCheck::check_scene(p_arguments);
 	} else if (p_name == "get_node_properties") {
 		r_result = EretheaMcpSceneTools::get_node_properties(p_arguments);
 	} else if (p_name == "open_scene") {
@@ -469,7 +476,7 @@ void EretheaMcpPlugin::_debug_data(const String &p_message, const Array &p_data)
 }
 
 // Resized to fit max_size, as PNG.
-static Vector<uint8_t> _screenshot_png(const Ref<Image> &p_image, int p_max_size) {
+static Ref<Image> _screenshot_image(const Ref<Image> &p_image) {
 	Ref<Image> image = p_image->duplicate();
 	if (image->is_compressed()) {
 		image->decompress();
@@ -478,6 +485,11 @@ static Vector<uint8_t> _screenshot_png(const Ref<Image> &p_image, int p_max_size
 	if (image->get_format() != Image::FORMAT_RGBA8 && image->get_format() != Image::FORMAT_RGB8) {
 		image->convert(Image::FORMAT_RGBA8);
 	}
+	return image;
+}
+
+static Vector<uint8_t> _screenshot_png(const Ref<Image> &p_image, int p_max_size) {
+	Ref<Image> image = _screenshot_image(p_image);
 	const int largest = MAX(image->get_width(), image->get_height());
 	if (largest > p_max_size) {
 		const double scale = double(p_max_size) / largest;
@@ -509,13 +521,33 @@ void EretheaMcpPlugin::_finish_screenshot(uint64_t p_call_id, const Ref<Image> &
 		images.push_back(p_image);
 	}
 	String text = vformat("Screenshot of the %s, %dx%d%s.", what, images[0]->get_width(), images[0]->get_height(), shot.camera);
+	PackedStringArray seconds;
 	if (!shot.pose_times.is_empty()) {
-		PackedStringArray seconds;
 		for (double time : shot.pose_times) {
 			const String second = String::num(time, 3);
 			seconds.push_back(second.ends_with(".0") ? second.trim_suffix(".0") : second);
 		}
 		text = vformat("Screenshots of the %s%s: %s at %s s, one image each, in that order. The character's pose was put back afterwards.", what, shot.camera, shot.pose_description, String(", ").join(seconds));
+	}
+	if (!shot.save_to.is_empty()) {
+		PackedStringArray saved;
+		PackedStringArray failed;
+		for (int i = 0; i < images.size(); i++) {
+			const String file = images.size() > 1 && i < seconds.size() ? vformat("%s_%ss.png", shot.save_to.get_basename(), seconds[i]) : shot.save_to;
+			const String absolute = ProjectSettings::get_singleton()->globalize_path(file);
+			DirAccess::make_dir_recursive_absolute(absolute.get_base_dir());
+			if (_screenshot_image(images[i])->save_png(absolute) == OK) {
+				saved.push_back(vformat("%s (%s)", file, absolute));
+			} else {
+				failed.push_back(file);
+			}
+		}
+		if (!saved.is_empty()) {
+			text += vformat(" Saved at full size to %s.", String(", ").join(saved));
+		}
+		if (!failed.is_empty()) {
+			text += vformat(" Couldn't write %s.", String(", ").join(failed));
+		}
 	}
 	EretheaMcpToolResult result = EretheaMcpToolResult::text(text);
 	for (const Ref<Image> &image : images) {
@@ -665,6 +697,17 @@ bool EretheaMcpPlugin::_take_screenshot(const Dictionary &p_arguments, bool p_ca
 	PendingScreenshot shot;
 	shot.target = target;
 	shot.max_size = CLAMP(int(p_arguments.get("max_size", poses ? 640 : 1280)), 64, 4096);
+	if (p_arguments.has("save_to")) {
+		String error;
+		if (!EretheaMcpSceneTools::project_path(p_arguments["save_to"], shot.save_to, error)) {
+			r_result = EretheaMcpToolResult::error(error);
+			return true;
+		}
+		if (shot.save_to.get_extension().to_lower() != "png") {
+			r_result = EretheaMcpToolResult::error("save_to must be a .png file, such as \"res://.erethea/capturas/vista.png\".");
+			return true;
+		}
+	}
 	shot.deadline_msec = OS::get_singleton()->get_ticks_msec() + SCREENSHOT_TIMEOUT_MSEC;
 
 	if (target == "game") {

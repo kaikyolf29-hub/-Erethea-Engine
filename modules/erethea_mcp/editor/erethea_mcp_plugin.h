@@ -94,6 +94,8 @@ private:
 		int frames_left = 0;
 		// Where the 3D view's camera was put, for the answer.
 		String camera;
+		// A PNG file of the project to save each image to, as res://.
+		String save_to;
 		// A character in an animation's pose, one image for each second.
 		EretheaMcpAnimationTools::AnimationPose pose;
 		LocalVector<double> pose_times;

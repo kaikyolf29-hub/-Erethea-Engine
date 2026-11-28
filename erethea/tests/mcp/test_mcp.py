@@ -57,6 +57,7 @@ EXPECTED_TOOLS = {
     "undo",
     "redo",
     "create_animation",
+    "check_scene",
 }
 
 # run_script: lines of code, run in the editor with the scene being edited.
@@ -791,6 +792,144 @@ def check_create_animation(mcp, project, window, out):
     check(len([b for b in shots["content"] if b.get("type") == "image"]) == 1, "its own animations show too")
 
 
+GROUND_LINES = """var chao := StaticBody3D.new()
+chao.name = "Chao"
+scene.add_child(chao)
+var forma := CollisionShape3D.new()
+var caixa := BoxShape3D.new()
+caixa.size = Vector3(30, 1, 30)
+forma.shape = caixa
+chao.add_child(forma)
+"""
+
+
+def check_scene_against_contract(mcp, project, window, out):
+    print("A scene checked against the Fornalha's contract")
+    _, text = mcp.call("check_scene", {}, expect_error=True)
+    check("contrato_da_engine.json" in text, "without the Fornalha's contract, check_scene says what it needs")
+    asks = ["personagens_presentes", "animacoes_ligadas", "esqueleto_bate", "objetos_presentes", "mapa_montado"]
+    contract = {
+        "formato": 1,
+        "esqueletos": {
+            "teste-1": {
+                "ossos": [{"osso": bone[0], "pai": bone[1]} for bone in HUMANOID_BONES]
+                + [{"osso": "jaw", "pai": "head"}],
+                "dedos": {"por_mao": 1, "nomes": ["thumb"], "ossos_por_dedo": 2},
+            }
+        },
+        "conferencia_da_cena": {
+            "personagens": [
+                {
+                    "id": "humanoid",
+                    "arquivo": "mcp_test/humanoid.gltf",
+                    "feito": True,
+                    "animacoes_obrigatorias": ["parado", "andar"],
+                },
+                {"id": "heroi", "arquivo": "mcp_test/heroi.glb", "feito": True, "animacoes_obrigatorias": ["parado"]},
+                {"id": "mago", "arquivo": None, "feito": False, "animacoes_obrigatorias": ["parado"]},
+            ],
+            "personagens_no_disco": [{"id": "humanoid", "arquivo": "mcp_test/humanoid.gltf", "esqueleto": "teste-1"}],
+            "objetos_no_disco": ["mcp_test/triangle.gltf", "mcp_test/same_second/late.gltf"],
+            "mapa": {"existe": True, "tamanho_m": 20, "areas": [{"id": "vila"}]},
+            "estilo": {"render": "realista", "paleta": ["#336699"]},
+            "criterios": [{"id": name, "cobra": f"cobra {name}", "como_medir": "MCP"} for name in asks]
+            + [{"id": "novo", "cobra": "algo novo", "como_medir": "olhar a cena"}],
+        },
+    }
+    (project / "ai").mkdir(exist_ok=True)
+    (project / "ai" / "contrato_da_engine.json").write_text(json.dumps(contract), encoding="utf-8")
+
+    report = mcp.data("check_scene")
+    criteria = {criterion["id"]: criterion for criterion in report["criteria"]}
+    print(f"    {report['summary']}")
+    present = criteria["personagens_presentes"]
+    check(present["asks"] == "cobra personagens_presentes", "each criterion says what it asks, from the contract")
+    check(
+        present["ok"] is False
+        and [found["id"] for found in present["found"]] == ["humanoid"]
+        and [missing["id"] for missing in present["missing"]] == ["heroi"]
+        and present["not_made_yet"] == ["mago"],
+        "the humanoid is in the scene, inside its instance; the hero isn't; the mage isn't made yet",
+    )
+    humanoid = present["found"][0]["node"]
+    animations = criteria["animacoes_ligadas"]["characters"][0]
+    check(
+        criteria["animacoes_ligadas"]["ok"] is False and animations["missing"] == ["andar"],
+        f"the humanoid's player lacks andar ({animations})",
+    )
+    skeleton = criteria["esqueleto_bate"]["characters"][0]
+    check(
+        criteria["esqueleto_bate"]["ok"] is False
+        and skeleton["missing_bones"] == ["jaw"]
+        and skeleton["fingers_per_hand"] == {"l": 0, "r": 0}
+        and skeleton["animations_with_unknown_bones"] == [],
+        f"its skeleton lacks the jaw and the thumbs, and its animation moves its own bones ({skeleton})",
+    )
+    objects = criteria["objetos_presentes"]
+    check(
+        objects["ok"] is False
+        and [found["file"] for found in objects["found"]] == ["res://mcp_test/triangle.gltf"]
+        and objects["missing"] == ["res://mcp_test/same_second/late.gltf"],
+        "the triangle is there, late.gltf isn't",
+    )
+    ground = criteria["mapa_montado"]
+    check(
+        ground["ok"] is False and ground["ground"]["covered"] == 0 and len(ground["ground"]["holes_xz"]) > 0,
+        "nothing covers the map of 20 m",
+    )
+    check(ground["next"][0]["arguments"]["save_to"].endswith(".png"), "and it says how to look at it from above")
+    check(
+        criteria["estilo"]["ok"] is None and "check_style" in criteria["estilo"]["next"],
+        "the style is left to a screenshot and the Fornalha's check_style",
+    )
+    check(criteria["novo"]["ok"] is None and criteria["novo"]["next"] == "olhar a cena", "a new criterion is listed")
+    check(report["failed"] == 5 and report["passed"] == 0, f"5 fail ({report['summary']})")
+
+    mcp.data("run_script", {"source": GROUND_LINES})
+    mcp.data("create_node", {"scene": "res://mcp_test/same_second/late.gltf"})
+    criteria = {criterion["id"]: criterion for criterion in mcp.data("check_scene")["criteria"]}
+    check(
+        criteria["mapa_montado"]["ok"] is True and criteria["mapa_montado"]["ground"]["covered"] == 1,
+        "a floor of 30 m covers the map",
+    )
+    check(criteria["objetos_presentes"]["ok"] is True, "and with late.gltf instanced, the objects are there")
+    check(mcp.data("undo")["undone"].startswith("MCP: Create"), "undo takes late.gltf out")
+    mcp.data("undo")
+    other = mcp.data("check_scene", {"scene": "res://mcp_test/enemy.tscn"})
+    check(
+        other["scene"] == "res://mcp_test/enemy.tscn"
+        and {"humanoid", "heroi"} == {m["id"] for m in other["criteria"][0]["missing"]},
+        "another scene is read from its file",
+    )
+
+    _, text = mcp.call("take_screenshot", {"target": "3d", "save_to": "res://capturas/vista.jpg"}, expect_error=True)
+    check(".png" in text, "save_to takes a .png file")
+    if not window:
+        return
+    shot, text = mcp.call(
+        "take_screenshot", {"target": "3d", "save_to": "res://.erethea/capturas/vista.png", "max_size": 320}, timeout=30
+    )
+    saved = project / ".erethea" / "capturas" / "vista.png"
+    check(saved.is_file() and "Saved at full size" in text, f"the screenshot is saved ({text})")
+    width = decode_png(saved.read_bytes())[0]
+    check(width > image_of(shot)[0], f"at full size ({width} px), not the {image_of(shot)[0]} px of the answer")
+    shots, text = mcp.call(
+        "take_screenshot",
+        {
+            "character": humanoid,
+            "animation": "parado",
+            "times": [0, 0.5],
+            "save_to": "res://.erethea/capturas/pose.png",
+        },
+        timeout=60,
+    )
+    check(
+        (project / ".erethea" / "capturas" / "pose_0s.png").is_file()
+        and (project / ".erethea" / "capturas" / "pose_0.5s.png").is_file(),
+        f"with several seconds, one file each ({text})",
+    )
+
+
 def check_file_being_written(mcp, project):
     print("Files still being written")
     # As Fornalha or Blender write a big model: half now, the rest a second
@@ -1209,6 +1348,7 @@ def run_checks(mcp, project, window, out):
     check_file_added_in_the_second_of_a_scan(mcp, project)
     check_run_script(mcp, project)
     check_create_animation(mcp, project, window, out)
+    check_scene_against_contract(mcp, project, window, out)
 
     print("Checks before export")
     report = mcp.data("check_export")
