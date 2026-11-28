@@ -157,9 +157,19 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
     da Fornalha: as manchas retas e o escuro dele são do shader dela (dizer à
     Fornalha na próxima rodada, junto com escurecer a camada de baixo e tirar o
     brilho dela, que aparece nas falhas da coroa).
-  - **Falta da parte 1:** `get_scene_tree` dentro das instâncias (ou
-    `list_animations` e `get_skeleton`), câmera (posição e alvo) no
-    `take_screenshot` e o `run_test` sem janela dizer que não devolve captura.
+  - **Feito (PR da conferência pelo MCP de 28/11):** `get_scene_tree` com
+    `include_instances` desce nas cenas e modelos instanciados (nós marcados
+    `in_instance`, só leitura; `get_node_properties` lê, `set_node_properties`
+    recusa), e todo `AnimationPlayer` traz `animations` e todo `Skeleton3D`
+    traz `bones` (os critérios `animacoes_ligadas` e `esqueleto_bate` da
+    Fornalha agora dá para medir). `take_screenshot` aceita `camera_position`
+    e `camera_target` (vista 3D do editor, sem suavização, a vista fica lá).
+    `run_test` sem janela põe `note` no relatório dizendo que não desenhou, e
+    pedir `screenshots` já roda com janela. Quando sair, dizer à Fornalha os
+    nomes exatos (`include_instances`, `in_instance`, `animations`, `bones`,
+    `camera_position`, `camera_target`, `note`).
+  - **Falta da parte 1:** lançar a 1.0.4 depois dos PRs do cabelo e da
+    conferência.
 - **PRs abertos**: nenhum. Regra para os próximos: merge um
   por vez, com o CI inteiro verde e conferindo conflito com o `main` antes;
   se conflitar, junte o `main`, valide o `doc/classes/ProjectSettings.xml` com

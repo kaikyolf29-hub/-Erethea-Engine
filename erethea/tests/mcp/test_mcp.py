@@ -217,6 +217,128 @@ def write_triangle_gltf(path):
     path.write_text(triangle_gltf(), encoding="utf-8")
 
 
+def write_character_gltf(path):
+    """A skinned triangle with a bone, Hips, and an animation, walk: what
+    get_scene_tree must show inside an instanced character."""
+    data = b"".join([
+        struct.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0),  # Positions.
+        struct.pack("<12B", *([0, 0, 0, 0] * 3)),  # Joints.
+        struct.pack("<12f", *([1, 0, 0, 0] * 3)),  # Weights.
+        struct.pack("<2f", 0, 1),  # Times.
+        struct.pack("<6f", 0, 0, 0, 0, 0.5, 0),  # Hips' translations.
+    ])
+    views = [(0, 36), (36, 12), (48, 48), (96, 8), (104, 24)]
+    model = {
+        "asset": {"version": "2.0"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [
+            {"name": "Lyra", "children": [1, 2]},
+            {"name": "Hips"},
+            {"name": "Body", "mesh": 0, "skin": 0},
+        ],
+        "skins": [{"joints": [1]}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2}}]}],
+        "animations": [
+            {
+                "name": "walk",
+                "channels": [{"sampler": 0, "target": {"node": 1, "path": "translation"}}],
+                "samplers": [{"input": 3, "output": 4}],
+            }
+        ],
+        "buffers": [
+            {"byteLength": len(data), "uri": "data:application/octet-stream;base64," + base64.b64encode(data).decode()}
+        ],
+        "bufferViews": [{"buffer": 0, "byteOffset": offset, "byteLength": length} for offset, length in views],
+        "accessors": [
+            {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3", "min": [0, 0, 0], "max": [1, 1, 0]},
+            {"bufferView": 1, "componentType": 5121, "count": 3, "type": "VEC4"},
+            {"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC4"},
+            {"bufferView": 3, "componentType": 5126, "count": 2, "type": "SCALAR", "min": [0], "max": [1]},
+            {"bufferView": 4, "componentType": 5126, "count": 2, "type": "VEC3"},
+        ],
+    }
+    path.write_text(json.dumps(model, indent=1), encoding="utf-8")
+
+
+def decode_png(png):
+    """Width, height, channels and pixel bytes of an 8-bit RGB or RGBA PNG, as
+    the MCP server writes them."""
+    position = 8
+    header = None
+    compressed = b""
+    while position < len(png):
+        (length,) = struct.unpack(">I", png[position : position + 4])
+        kind = png[position + 4 : position + 8]
+        body = png[position + 8 : position + 8 + length]
+        position += 12 + length
+        if kind == b"IHDR":
+            header = struct.unpack(">IIBBBBB", body)
+        elif kind == b"IDAT":
+            compressed += body
+    width, height, depth, color, _, _, interlace = header
+    if depth != 8 or color not in (2, 6) or interlace:
+        raise Failure(f"unexpected PNG format: depth {depth}, color {color}, interlace {interlace}")
+    channels = 3 if color == 2 else 4
+    raw = zlib.decompress(compressed)
+    stride = width * channels
+    pixels = bytearray(stride * height)
+    previous = bytearray(stride)
+    for y in range(height):
+        start = y * (stride + 1)
+        kind = raw[start]
+        row = bytearray(raw[start + 1 : start + 1 + stride])
+        for x in range(stride):
+            left = row[x - channels] if x >= channels else 0
+            up = previous[x]
+            up_left = previous[x - channels] if x >= channels else 0
+            if kind == 1:
+                row[x] = (row[x] + left) & 255
+            elif kind == 2:
+                row[x] = (row[x] + up) & 255
+            elif kind == 3:
+                row[x] = (row[x] + (left + up) // 2) & 255
+            elif kind == 4:
+                guess = left + up - up_left
+                distances = (abs(guess - left), abs(guess - up), abs(guess - up_left))
+                row[x] = (row[x] + (left, up, up_left)[distances.index(min(distances))]) & 255
+        pixels[y * stride : (y + 1) * stride] = row
+        previous = row
+    return width, height, channels, bytes(pixels)
+
+
+def image_of(result):
+    images = [block for block in result["content"] if block.get("type") == "image"]
+    return decode_png(base64.b64decode(images[0]["data"]))
+
+
+def image_difference(first, second):
+    """Mean difference of two images of the same size, from 0 to 255."""
+    width, height, channels, pixels = first
+    check((width, height) == second[:2], f"both screenshots are {width}x{height}")
+    other = second[3]
+    other_channels = second[2]
+    total = 0
+    samples = 0
+    for y in range(0, height, 4):
+        for x in range(0, width, 4):
+            a = (y * width + x) * channels
+            b = (y * width + x) * other_channels
+            total += sum(abs(pixels[a + i] - other[b + i]) for i in range(3))
+            samples += 3
+    return total / samples
+
+
+def find_type(tree, type_name):
+    if tree.get("type") == type_name:
+        return tree
+    for child in tree.get("children", []):
+        found = find_type(child, type_name)
+        if found:
+            return found
+    return None
+
+
 def check_file_being_written(mcp, project):
     print("Files still being written")
     # As Fornalha or Blender write a big model: half now, the rest a second
@@ -266,6 +388,7 @@ def check_connections_and_imports(mcp, project, window):
     for index in range(count):
         write_noise_png(folder / f"noise_{index}.png", 1024)
     write_triangle_gltf(project / "mcp_test" / "triangle.gltf")
+    write_character_gltf(project / "mcp_test" / "character.gltf")
     kept.call("rescan_files")
     busy = 0
     importing_seen = False
@@ -280,13 +403,15 @@ def check_connections_and_imports(mcp, project, window):
             busy += 1
         state = kept.call("get_editor_state")["structuredContent"]
         importing_seen = importing_seen or state["importing"]
-        imported = (project / "mcp_test" / "triangle.gltf.import").exists() and all(
-            (folder / f"noise_{index}.png.import").exists() for index in range(count)
+        imported = (
+            (project / "mcp_test" / "triangle.gltf.import").exists()
+            and (project / "mcp_test" / "character.gltf.import").exists()
+            and all((folder / f"noise_{index}.png.import").exists() for index in range(count))
         )
         if imported and not state["importing"] and not state["scanning"] and not result["isError"]:
             break
         time.sleep(0.05)
-    check(imported, f"the {count} textures and a model were imported")
+    check(imported, f"the {count} textures and two models were imported")
     if window:
         check(importing_seen, "get_editor_state said the editor was importing")
         check(busy > 0, f"get_scene_tree answered {busy} times that the editor was busy importing")
@@ -305,6 +430,29 @@ def check_connections_and_imports(mcp, project, window):
     write_triangle_gltf(project / "mcp_test" / "late.gltf")
     _, text = mcp.call("create_node", {"scene": "res://mcp_test/late.gltf"}, expect_error=True)
     check("rescan_files" in text, "a model not imported yet asks for rescan_files")
+
+    print("Inside an instanced character")
+    character = mcp.data(
+        "create_node", {"scene": "res://mcp_test/character.gltf", "properties": {"position": [3, 0, -3]}}
+    )
+    lyra = find_node(mcp.data("get_scene_tree")["root"], character["node"])
+    check("children" not in lyra, "by default, the tree doesn't list what's inside the model")
+    tree = mcp.data("get_scene_tree", {"include_instances": True})
+    lyra = find_node(tree["root"], character["node"])
+    player = find_type(lyra, "AnimationPlayer")
+    skeleton = find_type(lyra, "Skeleton3D")
+    check(player is not None and skeleton is not None, "include_instances lists its AnimationPlayer and Skeleton3D")
+    check(player.get("in_instance") is True and "in_instance" not in lyra, "marked in_instance, unlike the instance")
+    check("walk" in player.get("animations", []), f"with the animation names ({player.get('animations')})")
+    check("Hips" in skeleton.get("bones", []), f"and the bone names ({skeleton.get('bones')})")
+    properties = mcp.data(
+        "get_node_properties", {"node": player["path"], "properties": ["playback_default_blend_time"]}
+    )
+    check("playback_default_blend_time" in properties["properties"], "get_node_properties reads a node inside it")
+    _, text = mcp.call(
+        "set_node_properties", {"node": player["path"], "properties": {"speed_scale": 2}}, expect_error=True
+    )
+    check("instanced scene" in text, "but set_node_properties doesn't change it")
 
 
 def wait_until_ready(mcp, editor, timeout):
@@ -523,16 +671,49 @@ def run_checks(mcp, project, window, out):
     stopped = mcp.data("stop_game")
     check(stopped["playing"] is False and stopped["was_playing"] is True, "the game stopped")
     check(mcp.data("get_editor_state")["playing"] is False, "the editor knows")
+    _, text = mcp.call("take_screenshot", {"target": "game", "camera_position": [0, 1, 3]}, expect_error=True)
+    check('"3d"' in text, "the camera options are only for the editor's 3D view")
     if window:
         result, _ = mcp.call("take_screenshot", {"target": "3d"}, timeout=30)
         save_screenshot(result, out, "editor_3d")
+        # Up close to the box, from the front, then from above.
+        close, text = mcp.call(
+            "take_screenshot", {"camera_position": [0, 0.8, 2.2], "camera_target": [0, 0.5, 0]}, timeout=30
+        )
+        save_screenshot(close, out, "editor_3d_close")
+        check(
+            "from Vector3(0, 0.8, 2.2) looking at Vector3(0, 0.5, 0)" in text,
+            f"the camera went where asked ({text})",
+        )
+        above, _ = mcp.call(
+            "take_screenshot", {"camera_position": "Vector3(0, 12, 0.01)", "camera_target": [0, 0, 0]}, timeout=30
+        )
+        save_screenshot(above, out, "editor_3d_above")
+        difference = image_difference(image_of(close), image_of(above))
+        check(difference > 8, f"the two views differ ({difference:.1f} of 255 on average)")
+        again, _ = mcp.call("take_screenshot", {"target": "3d"}, timeout=30)
+        stays = image_difference(image_of(above), image_of(again))
+        check(stays < difference / 4, f"and the view stays where it was put ({stays:.1f} of 255)")
+        _, text = mcp.call(
+            "take_screenshot", {"camera_position": [1, 1, 1], "camera_target": [1, 1, 1]}, expect_error=True
+        )
+        check("same point" in text, "a camera can't look at itself")
 
     print("Test mode")
-    arguments = {"scene": "res://mcp_test/main.tscn", "seconds": 2, "headless": not window}
+    # Asking for screenshots asks for a window. Without one, the report says
+    # that nothing was drawn.
+    arguments = {"scene": "res://mcp_test/main.tscn", "seconds": 2}
     if window:
         arguments["screenshots"] = [1.0]
+    else:
+        arguments["headless"] = True
     result, text = mcp.call("run_test", arguments, timeout=90)
     report = result.get("structuredContent") or json.loads(text)
+    check(report["headless"] is (not window), f"the game ran {'in a window' if window else 'headless'}")
+    if window:
+        check("note" not in report, "in a window, no note about drawing")
+    else:
+        check("headless" in report.get("note", ""), "the report says a headless game draws nothing")
     check(report["finished"] and report["ended"] == "time", f"the game played its {report['seconds']} s")
     check(report["fps"]["frames"] > 0, f"at {report['fps'].get('average_fps')} FPS")
     error = next((entry for entry in report["errors"] if entry["message"] == "ERETHEA_MCP_GAME_ERROR"), None)

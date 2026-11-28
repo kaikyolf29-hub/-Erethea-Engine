@@ -88,6 +88,8 @@ private:
 		uint64_t deadline_msec = 0;
 		// An editor view, after a few frames.
 		int frames_left = 0;
+		// Where the 3D view's camera was put, for the answer.
+		String camera;
 	};
 	LocalVector<PendingScreenshot> screenshots;
 
@@ -97,6 +99,7 @@ private:
 		ProcessID pid = 0;
 		String folder;
 		uint64_t deadline_msec = 0;
+		bool headless = true;
 	};
 	static constexpr int TEST_MAX_SECONDS = 40;
 	static constexpr uint64_t TEST_DEADLINE_MSEC = 55000;
@@ -142,6 +145,7 @@ private:
 #ifdef MODULE_ERETHEA_EXPORT_CHECKS_ENABLED
 	EretheaMcpToolResult _check_export(const Dictionary &p_arguments);
 #endif
+	bool _move_3d_camera(const Dictionary &p_arguments, String &r_description, EretheaMcpToolResult &r_result);
 	bool _take_screenshot(const Dictionary &p_arguments, bool p_can_wait, EretheaMcpToolResult &r_result, uint64_t &r_pending_id);
 	bool _run_test(const Dictionary &p_arguments, bool p_can_wait, EretheaMcpToolResult &r_result, uint64_t &r_pending_id);
 	void _process_tests();
