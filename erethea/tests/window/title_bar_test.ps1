@@ -10,6 +10,8 @@
 # - a maximized window covers the work area exactly;
 # - the editor's minimize, maximize and close buttons work, and Windows knows
 #   where the maximize button is, to show the snap layouts;
+# - the editor and the project manager keep the executable's icon, with its
+#   16 px drawing, while games get their icon from the engine;
 # - a game with `display/window/erethea/modern_title_bar` on gets the same
 #   window (no system title bar, resize borders, maximize), and closes from
 #   its own button; with the setting off, it keeps the system title bar, as in
@@ -66,6 +68,10 @@ public static class Win {
 	[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder text, int count);
 	public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
 	[DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+	[DllImport("user32.dll", EntryPoint = "GetClassLongPtrW")] public static extern IntPtr GetClassLongPtr(IntPtr hWnd, int index);
+	[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr LoadImage(IntPtr instance, string name, uint type, int cx, int cy, uint flags);
+	[DllImport("kernel32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr LoadLibraryEx(string path, IntPtr file, uint flags);
+	[DllImport("kernel32.dll")] public static extern bool FreeLibrary(IntPtr module);
 
 	// The top-level windows of a process, front to back.
 	public static IntPtr[] ProcessWindows(uint processId) {
@@ -96,6 +102,10 @@ public static class Win {
 [void][Win]::SetProcessDPIAware()
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
+$WM_GETICON = 0x007F
+$ICON_SMALL = 0
+$ICON_BIG = 1
+$GCLP_HICONSM = -34
 $WS_CAPTION = 0x00C00000
 $WS_THICKFRAME = 0x00040000
 $WM_NCHITTEST = 0x0084
@@ -472,6 +482,54 @@ function Test-Buttons([IntPtr]$hwnd, $process, [string]$name) {
 	Check "$name close button in the screen corner closes the window" $exited
 }
 
+# The window's icon. The editor and the project manager keep the icon of the
+# executable, so Windows picks the drawing made for each size (16 px in the
+# title bar and the Alt+Tab list) instead of shrinking the engine's 128 px app
+# icon. Games still get their icon from the engine (their project's icon).
+function Get-IconPixels([IntPtr]$icon, [string]$saveAs) {
+	$bitmap = [System.Drawing.Icon]::FromHandle($icon).ToBitmap()
+	$big = New-Object System.Drawing.Bitmap ($bitmap.Width * 8), ($bitmap.Height * 8)
+	$g = [System.Drawing.Graphics]::FromImage($big)
+	$g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
+	$g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
+	$g.DrawImage($bitmap, 0, 0, $big.Width, $big.Height)
+	$g.Dispose()
+	$big.Save((Join-Path $OutDir "$saveAs.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+	$big.Dispose()
+	$pixels = New-Object System.Collections.Generic.List[int]
+	for ($y = 0; $y -lt $bitmap.Height; $y++) {
+		for ($x = 0; $x -lt $bitmap.Width; $x++) {
+			$pixels.Add($bitmap.GetPixel($x, $y).ToArgb())
+		}
+	}
+	return @{ Width = $bitmap.Width; Height = $bitmap.Height; Pixels = $pixels }
+}
+
+function Test-WindowIcon([IntPtr]$hwnd, [string]$name, [bool]$executableIcon) {
+	$set = [Win]::SendMessage($hwnd, $WM_GETICON, [IntPtr]$ICON_BIG, [IntPtr]::Zero)
+	if (-not $executableIcon) {
+		Check "$name gets its icon from the engine" ($set -ne [IntPtr]::Zero)
+		return
+	}
+	Check "$name keeps the executable's icon" ($set -eq [IntPtr]::Zero) "WM_GETICON returned $set"
+	$small = [Win]::GetClassLongPtr($hwnd, $GCLP_HICONSM)
+	Check "$name has a small icon" ($small -ne [IntPtr]::Zero)
+	if ($small -eq [IntPtr]::Zero) {
+		return
+	}
+	# The 16 px drawing in the executable (GODOT_ICON in platform/windows/godot_res.rc).
+	$module = [Win]::LoadLibraryEx($Editor, [IntPtr]::Zero, 0x22) # LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE
+	$window = Get-IconPixels $small "$($name.ToLower() -replace ' ', '-')-icon-small"
+	$expected = [Win]::LoadImage($module, "GODOT_ICON", 1, $window.Width, $window.Height, 0) # IMAGE_ICON
+	Check "$name finds its icon in the executable" ($expected -ne [IntPtr]::Zero)
+	if ($expected -ne [IntPtr]::Zero) {
+		$drawing = Get-IconPixels $expected "executable-icon-$($window.Width)px"
+		$same = ($window.Width -eq $drawing.Width) -and (-not (Compare-Object $window.Pixels $drawing.Pixels -SyncWindow 0))
+		Check "$name's small icon is the executable's $($window.Width) px drawing" $same "window icon $($window.Width)x$($window.Height)"
+	}
+	[void][Win]::FreeLibrary($module)
+}
+
 # Snapping on this desktop, with a native window as a reference.
 $arranging = 0
 [void][Win]::SystemParametersInfo(0x0082, 0, [ref]$arranging, 0) # SPI_GETWINARRANGING
@@ -495,6 +553,7 @@ $renderer = @("--rendering-method", "gl_compatibility", "--rendering-driver", "o
 $pm = Start-Engine (@("--project-manager") + $renderer) "project-manager"
 $pmHwnd = Wait-MainWindow $pm 120
 Check "Project manager extends to the title" (Wait-Extended $pmHwnd 60)
+Test-WindowIcon $pmHwnd "Project manager" $true
 Place-Window $pmHwnd
 Save-Screenshot "project-manager"
 Test-TitleBar $pmHwnd "Project manager"
@@ -528,6 +587,7 @@ if ($editorHwndNow -ne $editorHwnd) {
 	$editorHwnd = $editorHwndNow
 }
 Write-ProcessWindows $editorProcess
+Test-WindowIcon $editorHwnd "Editor" $true
 Place-Window $editorHwnd
 Save-Screenshot "editor"
 Test-TitleBar $editorHwnd "Editor"
@@ -558,6 +618,7 @@ function Test-GameWindow([string]$name, [bool]$modern) {
 	Start-Sleep -Seconds 5
 	$hwnd = Wait-MainWindow $process 60
 	$title = "Game (modern_title_bar $value)"
+	Test-WindowIcon $hwnd $title $false
 	if ($modern) {
 		Check "$title extends to the title" (Wait-Extended $hwnd 60)
 	} else {

@@ -1991,17 +1991,30 @@ Onde ele aparece:
 | Instalador (canto das páginas e última página) | `branding/installer_*.bmp` |
 | `README.md` | `branding/logo_vertical.svg` e `branding/logo_vertical_dark.svg` |
 
-Nos ícones pequenos (até 64 px) os anéis e os pontos virariam borrão: no lugar
-deles vai um anel só, mais grosso, e o "E" fica um pouco maior.
+O emblema é desenhado pela geometria (medida no `emblem.png`), com um desenho
+para cada tamanho, em vez de um só encolhido (pedido do Kaiky em 28/11: o
+ícone ficava fraco na área de trabalho, as linhas finas creme sumiam no
+escuro):
 
-Para mudar o logo, troque os PNGs de `branding/source/` (mesmo tamanho e
-posição) e rode:
+| Tamanho | Desenho |
+| --- | --- |
+| 128 px ou mais (ícone grande, splash, instalador, README) | O selo inteiro, com o anel de fora, os pontos e o anel de dentro mais grossos que na arte |
+| 40 a 127 px (ícone médio, "Sobre", projetos novos) | Um anel grosso no lugar dos anéis e pontos, e o "E" maior, com a espada mais grossa |
+| Até 39 px (barra de título, barra de tarefas, menu) | O "E" mais grosso, com as bordas retas da espada no grid de pixels; até 24 px sem as pontas da lua nem o pomo |
+
+O `.ico` tem 16, 20, 24, 32, 40, 48, 64, 96, 128 e 256 px, e o Windows escolhe
+o desenho de cada lugar. No Windows, a janela do editor e do gerenciador de
+projetos usa o ícone do executável (`main/main.cpp`), não mais o `app_icon.png`
+de 128 px encolhido; o teste da barra de título confere que o ícone pequeno da
+janela é o desenho de 16 px do executável.
+
+Para mudar o logo, mude a geometria em `tools/make_branding.py` (ou o
+`branding/source/logo.png`, para o letreiro) e rode:
 
 ```sh
-sudo apt install potrace          # ou: brew install potrace / choco install potrace
 pip install pillow numpy
 npm install playwright && npx playwright install chromium
-python erethea/tools/make_branding.py
+python erethea/tools/make_branding.py      # --retrace se o letreiro mudou (precisa do potrace)
 prek run svgo --files erethea/branding/*.svg
 python erethea/tools/rebrand.py
 ```

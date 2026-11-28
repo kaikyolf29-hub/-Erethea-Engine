@@ -4895,7 +4895,15 @@ int Main::start() {
 #endif
 	}
 
-	if (DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_ICON) && !has_icon && OS::get_singleton()->get_bundle_icon_path().is_empty()) {
+	// Erethea: On Windows, the editor and the project manager keep the icon of
+	// their executable, which has a drawing made for each size (16 px in the
+	// title bar, 24 to 48 px in the taskbar). The app icon is a single 128 px
+	// image that Windows shrinks into a blur.
+	bool keep_executable_icon = false;
+#ifdef WINDOWS_ENABLED
+	keep_executable_icon = editor || project_manager;
+#endif
+	if (DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_ICON) && !has_icon && !keep_executable_icon && OS::get_singleton()->get_bundle_icon_path().is_empty()) {
 		Ref<Image> icon = memnew(Image(app_icon_png, sizeof(app_icon_png)));
 		DisplayServer::get_singleton()->set_icon(icon);
 	}
