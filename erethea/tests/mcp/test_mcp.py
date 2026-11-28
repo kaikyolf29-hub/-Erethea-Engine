@@ -369,6 +369,51 @@ def check_file_being_written(mcp, project):
     check(model_node["type"] == "Node3D", "and it's instanced")
 
 
+def wait_until_idle(mcp, timeout=60):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        state = mcp.data("get_editor_state")
+        if not (state["scanning"] or state["importing"]):
+            return
+        time.sleep(0.05)
+    raise Failure(f"the editor still scans or imports after {timeout} s")
+
+
+def check_file_added_in_the_second_of_a_scan(mcp, project):
+    print("A file added in the same second as a scan of its folder")
+    # Folder times count whole seconds. A model added to a folder just after a
+    # scan of it, in the same second, left the folder's time as the scan saw
+    # it, and every later scan skipped the folder: the model was never
+    # imported, even after rescan_files.
+    folder = project / "mcp_test" / "same_second"
+    folder.mkdir()
+    mcp.data("rescan_files")
+    wait_until_idle(mcp)
+    time.sleep(3.0)  # Until the editor stops looking again at the new folder.
+    wait_until_idle(mcp)
+    model = folder / "late.gltf"
+    for attempt in range(10):
+        # Start right after a second begins, so that the rest fits in it.
+        time.sleep(1.05 - time.time() % 1.0)
+        (folder / f"before_{attempt}.txt").write_text("", encoding="utf-8")
+        second = int(folder.stat().st_mtime)
+        mcp.data("rescan_files")
+        wait_until_idle(mcp, 10)
+        if time.time() < second + 0.7:
+            model.write_text(triangle_gltf(), encoding="utf-8")
+            break
+    check(model.exists(), "a scan fits in a second")
+    check(int(folder.stat().st_mtime) == second, "the model was added in the same second as the scan")
+    mcp.data("rescan_files")
+    deadline = time.time() + 30
+    imported = False
+    while time.time() < deadline and not imported:
+        time.sleep(0.25)
+        state = mcp.data("get_editor_state")
+        imported = (folder / "late.gltf.import").exists() and not (state["scanning"] or state["importing"])
+    check(imported, "the model was found and imported")
+
+
 def check_connections_and_imports(mcp, project, window):
     print("Kept-alive connection and imports")
     kept = KeptAlive(mcp)
@@ -616,6 +661,7 @@ def run_checks(mcp, project, window, out):
 
     check_connections_and_imports(mcp, project, window)
     check_file_being_written(mcp, project)
+    check_file_added_in_the_second_of_a_scan(mcp, project)
 
     print("Checks before export")
     report = mcp.data("check_export")
