@@ -6,11 +6,16 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to build, like 0.2.0 or 0.2.0-beta.1. Without "publish", a manual run only builds and checks the installer.
+        description: Version to build, like 4.8.0-beta.2 (the second release on Godot 4.8 beta) or 4.8.0. Without "publish", a manual run only builds and checks the installer.
         required: true
         type: string
       publish:
         description: Publish the release, creating the tag v<version> on the commit being built. Only on main.
+        required: false
+        default: false
+        type: boolean
+      test_build:
+        description: Mark the release as a prerelease on GitHub, a test build that the "latest" download link skips.
         required: false
         default: false
         type: boolean
@@ -19,10 +24,15 @@ on:
 # publishes a GitHub release with the installer. The editor finds the release
 # there and offers to update itself (see editor/project_manager/erethea_update.h).
 #
-# To release, push a tag "v<version>" on main, for example "v0.2.0", or run
-# this workflow by hand on main with "publish" checked, which creates the tag
-# on the commit it builds. A version with a dash ("v0.2.0-beta.1") is
-# published as a prerelease.
+# To release, push a tag "v<version>" on main, for example "v4.8.0-beta.2", or
+# run this workflow by hand on main with "publish" checked, which creates the
+# tag on the commit it builds. The version follows the Godot version Erethea is
+# based on, with a counter of Erethea's releases after the stage ("beta.2");
+# people only see the short name ("4.8 beta") with the date and the commit.
+# Releases are published as GitHub's latest one, even betas of Godot (the
+# Fornalha and the download page use the "latest" link); "test_build" marks a
+# release as a prerelease instead. The editor tells betas apart by the dash in
+# the version, whatever GitHub says.
 #
 # Code signing with Azure Artifact Signing is off until the repository variable
 # ARTIFACT_SIGNING_ENDPOINT is set. "Assinatura do instalador" in
@@ -52,6 +62,7 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_PUBLISH: ${{ inputs.publish }}
+          INPUT_TEST_BUILD: ${{ inputs.test_build }}
         run: |
           if ($env:GITHUB_REF_TYPE -eq "tag") {
             $version = $env:GITHUB_REF_NAME -replace "^v", ""
@@ -71,8 +82,24 @@ jobs:
             $global:LASTEXITCODE = 0
           }
           "version=$version" >> $env:GITHUB_OUTPUT
-          "prerelease=$(if ($version.Contains('-')) { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
-          Write-Output "Erethea $version"
+          "prerelease=$(if ($env:INPUT_TEST_BUILD -eq 'true') { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
+          # What people see, as the editor shows it (EretheaUpdate::get_version_label()):
+          # the short name of the version ("4.8 beta" for 4.8.0-beta.2), then the
+          # date and the commit of the build, which tell two builds apart.
+          $parts = $version -split '-', 2
+          $numbers = $parts[0].Split('.')
+          $name = "$($numbers[0]).$($numbers[1])"
+          if ($numbers[2] -ne '0') { $name += ".$($numbers[2])" }
+          if ($parts.Count -gt 1) {
+            $stage = $parts[1].Split('.')[0]
+            if ($stage -notmatch '^\d+$') { $name += " $stage" }
+          }
+          $date = [DateTimeOffset]::FromUnixTimeSeconds([long](git show -s --format=%ct HEAD)).UtcDateTime.ToString("yyyy-MM-dd")
+          $commit = (git rev-parse HEAD).Substring(0, 9)
+          $dot = [char]0x00B7
+          $label = "$name $dot $date $dot $commit"
+          "label=$label" >> $env:GITHUB_OUTPUT
+          Write-Output "Erethea $version ($label)"
 
       - name: Setup Python and SCons
         uses: ./.github/actions/godot-deps
@@ -148,6 +175,8 @@ jobs:
 
       - name: Build installer
         shell: pwsh
+        env:
+          RELEASE_LABEL: ${{ steps.version.outputs.label }}
         run: |
           Copy-Item bin/erethea.windows.editor.x86_64.exe erethea/installer/erethea.exe
           python erethea/tools/fetch_amd_fsr.py erethea/installer
@@ -155,7 +184,7 @@ jobs:
           python erethea/tools/fetch_xess.py erethea/installer
           if ($LASTEXITCODE -ne 0) { throw "Couldn't download Intel's XeSS runtime" }
           Copy-Item bin/erethea.windows.editor.x86_64.console.exe erethea/installer/erethea.console.exe
-          & $env:ISCC "/DMyAppVersion=${{ steps.version.outputs.version }}" erethea/installer/erethea.iss
+          & $env:ISCC "/DMyAppVersion=${{ steps.version.outputs.version }}" "/DMyAppDisplayVersion=$env:RELEASE_LABEL" erethea/installer/erethea.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
       - name: Sign the installer
@@ -220,10 +249,12 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_LABEL: ${{ steps.version.outputs.label }}
         run: |
           $version = "${{ steps.version.outputs.version }}"
+          # The editor shows the title's label in its update notice (EretheaUpdate::Release::label).
           $arguments = @("release", "create", "v$version", "erethea/installer/erethea-setup-x86_64.exe",
-            "--title", "Erethea Engine $version", "--generate-notes")
+            "--title", "Erethea Engine $env:RELEASE_LABEL", "--generate-notes")
           if ($env:GITHUB_REF_TYPE -eq "tag") {
             $arguments += "--verify-tag"
           } else {

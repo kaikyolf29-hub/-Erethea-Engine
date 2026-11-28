@@ -381,7 +381,9 @@ void EngineUpdateLabel::_erethea_releases_received(int p_result, int p_response_
 
 	erethea_release = EretheaUpdate::Release();
 	if (EretheaUpdate::find_newer_release(releases, current_version, stable_only, patch_only, erethea_release)) {
-		available_newer_version = erethea_release.version;
+		// The short name with the date and the commit, as the new version
+		// shows it in its window.
+		available_newer_version = erethea_release.label;
 		_set_status(UpdateStatus::UPDATE_AVAILABLE);
 		_set_message(TTRC("Update available: %s."), theme_cache.update_color, available_newer_version);
 	} else {
@@ -399,7 +401,7 @@ void EngineUpdateLabel::_erethea_install_update() {
 	status = UpdateStatus::BUSY;
 	set_disabled(true);
 	set_tooltip_text("");
-	_set_message(TTRC("Downloading update %s..."), theme_cache.default_color, erethea_release.version);
+	_set_message(TTRC("Downloading update %s..."), theme_cache.default_color, erethea_release.label);
 
 	erethea_download->set_download_file(EretheaUpdate::get_installer_download_path(erethea_release.version));
 	const Error err = erethea_download->request(erethea_release.installer_url);

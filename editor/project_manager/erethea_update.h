@@ -36,10 +36,15 @@
 // Erethea: Updates of the editor, from the releases of the Erethea repository
 // on GitHub.
 //
-// A release is tagged "v<version>" (for example "v0.2.0" or "v0.2.0-beta.1")
-// and carries the Windows installer as an asset. Release builds are made with
-// BUILD_NAME=erethea-<version>, which is how the editor knows its own version.
-// Development builds have another build name and never offer updates.
+// A release is tagged "v<version>" and carries the Windows installer as an
+// asset. The version follows the Godot version Erethea is based on, with a
+// counter of Erethea's own releases: "v4.8.0-beta.2" is the second release
+// based on Godot 4.8 beta, and "v4.8.0" would be based on Godot 4.8. People
+// only see the short name ("4.8 beta") with the date and the commit of the
+// build; the counter is for the tags and for comparing versions. Release
+// builds are made with BUILD_NAME=erethea-<version>, which is how the editor
+// knows its own version. Development builds have another build name and never
+// offer updates.
 
 class EretheaUpdate {
 public:
@@ -52,12 +57,24 @@ public:
 		String page_url;
 		String installer_url;
 		String installer_sha256; // Empty when GitHub didn't give it.
+		String label; // What people see, like "4.8 beta · 2026-11-28 · 0415c19f9".
 		bool prerelease = false;
 	};
 
 	// Version of this build, or an empty string for a development build.
 	static String get_current_version();
 	static String get_version_from_build_name(const String &p_build_name);
+
+	// The short name of a version, what people see: "4.8 beta" for
+	// "4.8.0-beta.2", "4.8" for "4.8.0", "4.8.1" for "4.8.1".
+	static String get_display_version(const String &p_version);
+
+	// What the editor shows people: "Erethea 4.8 beta · 2026-11-28 · 0415c19f9",
+	// with the date and the commit the build was made from, which tell two
+	// builds of the same version apart. Godot's own version ("4.8.beta")
+	// doesn't change, for compatibility.
+	static String get_current_version_label();
+	static String get_version_label(const String &p_version, uint64_t p_commit_time, const String &p_commit_hash);
 
 	// Returns < 0, 0 or > 0, like strcmp(). Prereleases ("1.0.0-beta.2") come
 	// before the release ("1.0.0"). Returns 0 for versions that can't be read.
