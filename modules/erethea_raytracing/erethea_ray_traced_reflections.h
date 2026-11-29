@@ -53,6 +53,7 @@ class EretheaRayTracedReflections : public CompositorEffect {
 
 protected:
 	static void _bind_methods();
+	void _validate_property(PropertyInfo &p_property) const;
 
 public:
 	// The project setting that adds this effect to the running scenes.

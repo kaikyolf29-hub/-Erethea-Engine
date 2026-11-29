@@ -143,6 +143,14 @@ void EretheaRayTracedReflections::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "max_distance", PROPERTY_HINT_RANGE, "1,1000,0.1,or_greater,suffix:m"), "set_max_distance", "get_max_distance");
 }
 
+void EretheaRayTracedReflections::_validate_property(PropertyInfo &p_property) const {
+	// The effect always runs after the depth pre-pass and needs the normals
+	// and roughness, so these CompositorEffect settings don't apply.
+	if (p_property.name == "effect_callback_type" || p_property.name == "access_resolved_color" || p_property.name == "access_resolved_depth" || p_property.name == "needs_motion_vectors" || p_property.name == "needs_normal_roughness" || p_property.name == "needs_separate_specular") {
+		p_property.usage = PROPERTY_USAGE_NONE;
+	}
+}
+
 void EretheaRayTracedReflections::set_max_distance(float p_distance) {
 	max_distance = MAX(p_distance, 1.0f);
 }
