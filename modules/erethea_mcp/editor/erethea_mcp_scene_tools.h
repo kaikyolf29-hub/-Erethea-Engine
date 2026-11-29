@@ -32,6 +32,8 @@
 
 #include "../erethea_mcp_protocol.h"
 
+class Node;
+
 // The MCP tools that read and change scenes, nodes and scripts in the editor.
 // Changes to the scene being edited go through the editor's undo history.
 namespace EretheaMcpSceneTools {
@@ -56,5 +58,14 @@ const char *get_action_source();
 // "levels/forest.tscn" or an absolute path inside the project becomes
 // "res://levels/forest.tscn". Paths outside the project are refused.
 bool project_path(const Variant &p_path, String &r_path, String &r_error);
+
+// A node of the scene being edited, by its path from the root. With
+// p_read_only, also the nodes inside instanced scenes, which can be read but
+// not changed. On failure, returns null and says why in r_error.
+Node *find_node(const Variant &p_path, String &r_error, bool p_read_only = false);
+
+// Whether the node is saved with the scene: its own nodes, and those of
+// instanced scenes with editable children.
+bool is_in_scene(const Node *p_root, const Node *p_node);
 
 } // namespace EretheaMcpSceneTools

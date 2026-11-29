@@ -30,11 +30,14 @@
 
 #include "register_types.h"
 
+#include "core/object/class_db.h"
 #include "editor/erethea_mcp_plugin.h"
+#include "editor/erethea_mcp_script_runner.h"
 #include "editor/plugins/editor_plugin.h"
 
 void initialize_erethea_mcp_module(ModuleInitializationLevel p_level) {
 	if (p_level == MODULE_INITIALIZATION_LEVEL_EDITOR) {
+		GDREGISTER_INTERNAL_CLASS(EretheaMcpScriptRunner);
 		EditorPlugins::add_by_type<EretheaMcpPlugin>();
 	}
 }

@@ -31,13 +31,17 @@
 #pragma once
 
 #include "../erethea_mcp_server.h"
+#include "erethea_mcp_animation_tools.h"
 
+#include "core/io/image.h"
 #include "core/os/mutex.h"
 #include "core/os/process_id.h"
 #include "core/templates/hash_map.h"
 #include "editor/plugins/editor_plugin.h"
 
 #include "modules/modules_enabled.gen.h" // For erethea_export_checks.
+
+class EretheaMcpScriptRunner;
 
 class Image;
 
@@ -90,7 +94,15 @@ private:
 		int frames_left = 0;
 		// Where the 3D view's camera was put, for the answer.
 		String camera;
+		// A PNG file of the project to save each image to, as res://.
+		String save_to;
+		// A character in an animation's pose, one image for each second.
+		EretheaMcpAnimationTools::AnimationPose pose;
+		LocalVector<double> pose_times;
+		String pose_description;
+		Vector<Ref<Image>> images;
 	};
+	static constexpr int MAX_POSE_SCREENSHOTS = 8;
 	LocalVector<PendingScreenshot> screenshots;
 
 	// A game run by run_test, until it exits.
@@ -104,6 +116,9 @@ private:
 	static constexpr int TEST_MAX_SECONDS = 40;
 	static constexpr uint64_t TEST_DEADLINE_MSEC = 55000;
 	LocalVector<PendingTest> tests;
+	// run_script, and the call waiting for its separate process.
+	EretheaMcpScriptRunner *script_runner = nullptr;
+	uint64_t script_call_id = 0;
 	uint64_t last_call_id = 0;
 	int64_t last_screenshot_request = 0;
 	uint64_t last_debugger_scan_msec = 0;
@@ -141,6 +156,7 @@ private:
 	EretheaMcpToolResult _get_editor_state();
 	EretheaMcpToolResult _run_game(const Dictionary &p_arguments);
 	EretheaMcpToolResult _stop_game();
+	EretheaMcpToolResult _undo_redo(bool p_redo);
 	EretheaMcpToolResult _get_errors(const Dictionary &p_arguments);
 #ifdef MODULE_ERETHEA_EXPORT_CHECKS_ENABLED
 	EretheaMcpToolResult _check_export(const Dictionary &p_arguments);

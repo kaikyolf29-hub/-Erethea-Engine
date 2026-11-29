@@ -795,8 +795,12 @@ claude mcp add --transport http erethea http://127.0.0.1:11481/mcp
 | `save_scene` | Salva a cena aberta |
 | `run_game`, `stop_game` | Roda a cena principal, a aberta ou outra, e para |
 | `get_errors` | Erros, avisos e `print` do editor e do jogo, a partir de um ponto |
-| `take_screenshot` | Captura do jogo, do editor ou da vista 2D ou 3D, em PNG; na vista 3D, `camera_position` e `camera_target` põem a câmera onde o agente quiser |
+| `take_screenshot` | Captura do jogo, do editor ou da vista 2D ou 3D, em PNG; na vista 3D, `camera_position` e `camera_target` põem a câmera onde o agente quiser, e `character` com `animation` mostra um personagem na pose da animação em cada segundo pedido; `save_to` também grava a captura num `.png` do projeto, em tamanho cheio, para o `check_style` e o `compare_reference` da Fornalha |
+| `check_scene` | Confere uma cena inteira pelo contrato da Fornalha (`ai/contrato_da_engine.json`; veja abaixo) |
 | `run_test` | Joga o jogo no modo de teste e devolve o relatório (veja abaixo); sem janela não desenha, e o relatório diz isso |
+| `run_script` | Roda GDScript com acesso total ao editor, como uma ação só de desfazer (veja abaixo) |
+| `undo`, `redo` | Desfaz e refaz a última ação do editor, como Ctrl+Z e Ctrl+Shift+Z |
+| `create_animation` | Faz a animação de um personagem a partir de poses-chave (veja abaixo) |
 | `rescan_files` | Faz o editor ver arquivos criados fora dele |
 | `check_export` | Roda as validações antes de exportar (veja abaixo) |
 | `build_fornalha_scenes` | Monta as cenas do jogo pelo `game.project.json` (veja abaixo) |
@@ -819,6 +823,109 @@ para esse ponto, sem cena nem script de câmera; a vista fica lá depois. O
 `run_test` sem janela (o padrão) não desenha nada, então não devolve captura nem
 números de desenho, e o relatório diz isso em `note`; pedir `screenshots` já
 roda com janela.
+
+**Rodar GDScript (`run_script`).** É o "rodar Python" da Unreal para a
+Erethea: o agente manda código (`source`) ou um arquivo do projeto (`path`) e
+ele roda com acesso a tudo (cenas, recursos, arquivos, `EditorInterface`).
+Três formas:
+
+- **linhas soltas** (sem `extends`): viram o corpo de uma função em que `scene`
+  é a cena aberta; `return` devolve um valor para o agente;
+- **`EditorScript`** (`extends EditorScript` com `func _run()`), a forma da
+  Godot para scripts do editor (o `@tool` é posto se faltar);
+- **`extends SceneTree`** com `_init()`, feito para `--script`, como o
+  `montar.gd` da Fornalha: roda num processo separado sem janela, igual à linha
+  de comando, e a resposta vem quando ele termina (até 55 s).
+
+A resposta traz o que ele imprimiu, os erros com a linha do próprio script, o
+valor devolvido e o que mudou: arquivos criados, mudados e apagados, e nós
+adicionados, removidos, movidos ou com propriedades novas na cena aberta. Nó
+adicionado sem dono ganha a cena como dona, para ser salvo. **Tudo vira uma ação
+só no histórico** (`MCP: run_script`): Ctrl+Z, ou a ferramenta `undo`, desfaz os
+nós e os arquivos juntos, e `redo` refaz. Para desfazer, o editor lê antes os
+arquivos de cena, recurso, script e texto do projeto (até 8 MB cada, 256 MB no
+total); outros arquivos que o script mudar (imagens, modelos) aparecem em
+`files_not_undoable`. Mudança feita dentro de um recurso que um nó usa (mexer no
+`BoxMesh` em vez de trocar o `mesh`) não é desfeita. Cena aberta cujo arquivo o
+script gravou é recarregada, a não ser que tenha mudanças não salvas. O código
+das duas primeiras formas roda na linha principal do editor: um script que nunca
+termina trava o editor.
+
+**Animação por texto (`create_animation`).** O agente lê o pedido ("a Lyra
+acena com a mão direita") e escreve algumas poses-chave, como um animador: em
+tais segundos, tais ossos estão em tal lugar. A Erethea faz a animação inteira,
+suave entre as poses (interpolação cúbica, 30 quadros por segundo, a medida da
+Fornalha), e a que repete (`loop`) termina como começa. Direções e giros vêm
+nos eixos do próprio personagem: x para a esquerda dele, y para cima, z para a
+frente (achados pelos ossos dos dois lados, `_l` e `_r`, `Left` e `Right`), em
+metros e graus. Para cada osso de uma pose:
+
+- `point: [x, y, z]` aponta o osso (dele até o filho: o braço até o cotovelo)
+  nessa direção, seja qual for a pose do pai, com `twist` opcional em graus em
+  volta dela; é o jeito mais fácil para braços, pernas e coluna;
+- `rotate: [x, y, z]` gira o osso a partir do descanso (graus em volta do x, do
+  y e do z do personagem), por cima do que o pai faz; serve para cabeça, mãos e
+  dedos;
+- `move: [x, y, z]` desloca o osso do lugar de descanso (o quadril, para
+  agachar ou balançar);
+- `rest: true` devolve o osso ao descanso.
+
+O que uma pose não diz de um osso que ela cita fica no descanso naquele
+segundo; antes da primeira pose e depois da última, o osso fica parado; osso
+que nenhuma pose cita não se mexe. A animação vai para um `.tres` (por padrão
+ao lado do modelo do personagem, em `animations/`) e entra no `AnimationPlayer`
+do personagem quando a cena pode mudá-lo (com desfazer: `MCP: Animation ...`).
+Um personagem que vem de um arquivo de modelo, como os da Fornalha (`.glb`),
+não pode ganhar a animação pela cena; aí a Erethea também grava um clipe
+(`.glb` com os ossos do personagem, em `res://.erethea/clips/`, pasta que o
+editor não importa) e a resposta traz a chamada pronta do `apply_motion` da
+Fornalha (`arquivo`, o modelo; `clipes`, o clipe com o nome em `como`): a
+Fornalha confere a animação (`check_motion`: dedos, tremedeira, pé no chão,
+torção), corrige o que der e a grava no modelo, e o editor reimporta o modelo
+sozinho, com a animação no `AnimationPlayer` com esse nome. Para ver antes,
+`take_screenshot` com `character` e `animation` (o nome de uma animação do
+personagem ou o `.tres`) e `times` (até 8 segundos) põe o personagem em cada
+pose na vista 3D, enquadrado de três quartos pela frente (ou com
+`camera_position` e `camera_target`), devolve uma imagem por segundo e depois
+devolve a pose dele. Os nomes dos ossos vêm do `get_scene_tree` com
+`include_instances`; num esqueleto da Fornalha (`fornalha-jogo-1`), `pelvis`,
+`spine_01` a `spine_03`, `neck_01`, `head`, `clavicle_l`, `upperarm_l`,
+`lowerarm_l`, `hand_l`, `thigh_l`, `calf_l`, `foot_l` (e os `_r`).
+
+**Cena inteira conferida pelo agente (`check_scene`).** Num projeto da
+Fornalha, o agente monta a cena (com o `run_script` e o `montar.gd` dela, ou
+com `create_node`) e confere sozinho com `check_scene`, que lê o
+`ai/contrato_da_engine.json` (a `conferencia_da_cena`) e mede a cena aberta (ou
+outra, com `scene`, lida do arquivo sem abrir), descendo nas cenas e modelos
+instanciados. Para cada critério do contrato vem `ok`, o que achou, o que falta
+e `next`, o que fazer:
+
+- `personagens_presentes`: cada personagem feito está na cena, com o `.glb`
+  dele (dentro da cena do personagem também conta);
+- `animacoes_ligadas`: o `AnimationPlayer` dele tem as `animacoes_obrigatorias`
+  com esses nomes;
+- `esqueleto_bate`: o esqueleto tem os ossos do tipo dele no contrato
+  (`fornalha-jogo-1`, por exemplo), os cinco dedos por mão quando o contrato
+  pede, e as animações só mexem em ossos que existem (depois, o `check_motion`
+  da Fornalha mede o movimento);
+- `objetos_presentes`: os objetos e armas feitos (`Items/`, `Weapons/`) estão na
+  cena, inclusive na mão de quem usa;
+- `mapa_montado`: o chão (formas de colisão mais largas que altas, de corpos que
+  colidem, e o terreno nativo) cobre o mapa de `tamanho_m` em volta da origem,
+  medido em 21 × 21 pontos, com os buracos listados; o `next` traz a captura de
+  cima pronta e o `run_test`;
+- `estilo`, `referencia` e `sem_erros` só se medem com uma imagem ou com o jogo
+  rodando: vêm com `ok: null` e o `next` diz a chamada (`take_screenshot` com
+  `save_to: "res://.erethea/capturas/estilo.png"` e o `check_style` da Fornalha
+  com `{"arquivo": ".erethea/capturas/estilo.png"}`; `compare_reference`;
+  `run_test`). Critério novo que a Fornalha puser no contrato aparece com o
+  `como_medir` dela.
+
+A resposta tem `passed`, `failed`, `to_measure` e um `summary` de uma linha.
+Com `save_to`, o `take_screenshot` grava cada imagem num `.png` do projeto em
+tamanho cheio (com vários segundos, um arquivo por segundo: `pose_0.5s.png`);
+numa pasta que começa com ponto, como `res://.erethea/capturas/`, o editor não
+importa.
 
 **Segurança.** O servidor só escuta em `127.0.0.1`, recusa pedidos com `Host`
 ou `Origin` que não sejam da própria máquina (o que impede um site aberto no
@@ -849,7 +956,23 @@ importado inteiro, sem erro. Também instancia um personagem (um `.gltf` com um
 osso, `Hips`, e uma animação, `walk`) e confere que `include_instances` mostra o
 `AnimationPlayer` e o `Skeleton3D` com esses nomes e que dá para ler mas não
 mudar o que tem dentro; com janela, tira capturas da vista 3D de perto e de
-cima e confere que são diferentes e que a vista ficou onde foi posta. O CI roda no Linux sem janela e com janela (Xvfb e lavapipe, onde as
+cima e confere que são diferentes e que a vista ficou onde foi posta. O
+`run_script` roda linhas soltas que movem um nó, adicionam outro, apagam um
+terceiro e criam, mudam e apagam arquivos, e o teste confere a resposta, o
+`undo` (tudo volta) e o `redo`; roda um `EditorScript` com erro (a linha tem que
+ser a do script), código que não compila e um script `extends SceneTree` que
+grava uma cena aberta (o editor a recarrega e o `undo` devolve o arquivo). O
+`create_animation` anima um boneco de 19 ossos com os nomes da Fornalha (um
+deles com o descanso girado, como o Blender exporta): o teste lê o clipe
+gravado e confere, pela conta dos ossos, que o braço esquerdo aponta para cima
+mesmo com a coluna inclinada 20°, que o direito aponta para a frente, que o
+quadril desceu 10 cm e que o laço termina como começa; confere também o
+desfazer num boneco da própria cena e, com janela, que as capturas da pose
+mudam entre os segundos e que a pose volta depois. O `check_scene` mede a cena
+contra um contrato de teste (o boneco presente, um herói faltando, a animação
+`andar` faltando, a mandíbula e os polegares faltando, um objeto faltando e um
+mapa de 20 m sem chão), põe um chão de 30 m e o objeto e confere de novo; com
+janela, o `save_to` grava a captura em tamanho cheio e uma por segundo da pose. O CI roda no Linux sem janela e com janela (Xvfb e lavapipe, onde as
 capturas têm que ser imagens de verdade) e no Windows sem janela. As capturas
 e os logs ficam no artefato `erethea-mcp-linux`.
 

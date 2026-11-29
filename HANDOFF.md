@@ -194,10 +194,51 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
     traço, ela não oferece a 4.8 beta: o Kaiky escolheu baixar o instalador
     uma vez, por cima da 1.0.3 (sem versão-ponte). Detalhes em
     `erethea/README.md`, "Lançar uma versão".
-  - **Falta da parte 1:** lançar a `4.8.0-beta.1` depois do PR do nome curto
-    (`publish` marcado, `test_build` desmarcado) e mandar ao Kaiky o link do
-    instalador.
-- **PRs abertos**: nenhum. Regra para os próximos: merge um
+  - **Parte 1 feita (29/11):** o #68 entrou e a `v4.8.0-beta.1` saiu
+    (release "Erethea Engine 4.8 beta · 2026-11-29 · 2058706d6", instalador
+    `erethea-setup-x86_64.exe` no `latest`). O Kaiky recebeu o link para
+    instalar por cima da 1.0.3.
+  - **Agrupamento (Kaiky, 29/11):** o que falta vai em 3 PRs, com um commit
+    por tarefa em cada: (1) reflexos (#69); (2) pacote de IA (`run_script`,
+    `create_animation`, `check_scene`); (3) logo e etapa final (português,
+    progresso da atualização, templates de exportação, página de download).
+  - **Parte 2, `run_script` (PR do pacote de IA):** ferramenta `run_script`
+    (`source` ou `path`; linhas soltas com `scene` e `return`, `EditorScript`,
+    ou `extends SceneTree` num processo separado como o `--script`), e as
+    ferramentas `undo` e `redo`. O desfazer vem de uma foto antes da execução
+    (`modules/erethea_mcp/editor/erethea_mcp_script_runner.cpp`): arquivos de
+    texto e recurso até 8 MB e os nós da cena aberta (propriedades guardadas,
+    pai, nome; um `PackedScene` para refazer nós que o script liberou). Quando
+    sair, mandar à Fornalha: nome `run_script`, argumentos `source` ou `path`,
+    e a resposta (`form`, `output`, `errors`, `returned`, `files`,
+    `files_not_undoable`, `nodes`, `scenes_reloaded`, `undo`, `exit_code`).
+  - **Parte 2, animação por texto (PR do pacote de IA):** ferramenta `create_animation`
+    (`modules/erethea_mcp/editor/erethea_mcp_animation_tools.cpp`): o agente
+    dá poses-chave por osso (`rotate` em graus nos eixos do personagem,
+    `point` para uma direção, `twist`, `move` em metros, `rest`) e a Erethea
+    monta a `Animation` (cúbica, laço fechado), grava o `.tres`, põe no
+    `AnimationPlayer` do personagem (com desfazer) e grava um clipe `.glb` em
+    `res://.erethea/clips/<modelo>/`, com o pedido pronto do `apply_motion` da
+    Fornalha (`fornalha` na resposta). Eixos vêm dos nomes dos ossos
+    (`_l`/`_r`, Left/Right). `take_screenshot` com `character`, `animation` e
+    `times` tira uma captura por instante da pose (até 8, só com janela) e
+    devolve a pose do personagem depois. Testada sem e com janela no teste do
+    MCP (humanoide de 19 ossos, aceno, braço levantado).
+  - **Parte 2, cena inteira conferida pelo agente (PR do pacote de IA):** ferramenta
+    `check_scene` (`modules/erethea_mcp/editor/erethea_mcp_scene_check.cpp`)
+    que lê o `ai/contrato_da_engine.json` da Fornalha e mede a cena (aberta ou
+    lida do arquivo, descendo nas instâncias): `personagens_presentes`,
+    `animacoes_ligadas`, `esqueleto_bate` (ossos do tipo, dedos por mão,
+    trilhas com ossos que existem), `objetos_presentes`, `mapa_montado` (chão
+    cobrindo o mapa de `tamanho_m`, 21 × 21 pontos, buracos listados); `estilo`,
+    `referencia` e `sem_erros` vêm com `ok: null` e a chamada a fazer.
+    `take_screenshot` ganhou `save_to` (PNG do projeto em tamanho cheio, um por
+    segundo com poses) para o `check_style` e o `compare_reference` da Fornalha,
+    que leem arquivo. Quando sair, mandar à Fornalha: `check_scene` (`scene`,
+    `contract`; resposta `criteria` com `id`, `asks`, `ok`, `next`, e `passed`,
+    `failed`, `to_measure`, `summary`) e `save_to`.
+- **PRs abertos**: o do pacote de IA, depois do #69 (reflexos); por último
+  o do logo e da etapa final. Regra para os próximos: merge um
   por vez, com o CI inteiro verde e conferindo conflito com o `main` antes;
   se conflitar, junte o `main`, valide o `doc/classes/ProjectSettings.xml` com
   `python3 -c "import xml.dom.minidom;xml.dom.minidom.parse('doc/classes/ProjectSettings.xml')"`
