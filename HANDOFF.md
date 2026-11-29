@@ -237,8 +237,15 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
     que leem arquivo. Quando sair, mandar à Fornalha: `check_scene` (`scene`,
     `contract`; resposta `criteria` com `id`, `asks`, `ok`, `next`, e `passed`,
     `failed`, `to_measure`, `summary`) e `save_to`.
-- **PRs abertos**: o do pacote de IA, depois do #69 (reflexos); por último
-  o do logo e da etapa final. Regra para os próximos: merge um
+  - **Partes 2 e 3 feitas (29/11):** entraram o #69 (reflexos), o #70
+    (pacote de IA) e o #71 (logo nítido, editor em português, progresso da
+    atualização, templates de exportação e página de download em
+    `https://kaikyolf29-hub.github.io/-Erethea-Engine/`, publicada pelo
+    `erethea_site.yml`). A `v4.8.0-beta.2` sai do `main` com os três. O recado
+    para a Fornalha com as ferramentas novas está nos arquivos do projeto
+    (`erethea-wip/para-fornalha-pacote-ia-29-11.md`). Falta só o que depende
+    do Kaiky: a assinatura (conta paga) e os testes nas placas de referência.
+- **PRs abertos**: nenhum. Regra para os próximos: merge um
   por vez, com o CI inteiro verde e conferindo conflito com o `main` antes;
   se conflitar, junte o `main`, valide o `doc/classes/ProjectSettings.xml` com
   `python3 -c "import xml.dom.minidom;xml.dom.minidom.parse('doc/classes/ProjectSettings.xml')"`
@@ -271,11 +278,9 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
   `actions_run_trigger`, método `run_workflow`, `ref` `main`). Ele cria a tag
   no commit compilado e publica o release.
 - **Próximos passos**:
-  1. Terminar a parte 1 do teste noturno de 28/11 (bloco acima) e lançar a
-     `4.8.0-beta.1`; depois as partes 2 e 3, na ordem. Já prontos em branches
-     locais da sessão de 28/11 (refazer sobre o `main` se a sessão acabou):
-     `run_script`, animação por texto, conferência da cena e a logo desenhada
-     para cada tamanho.
+  1. As partes 1 a 3 do teste noturno de 28/11 estão feitas e lançadas
+     (bloco acima). O que vier do próximo teste do Kaiky ou da Fornalha entra
+     num PR novo.
   2. O 0xC0000409 do teste da janela, só se o ProcDump pegar um dump
      (artefato `erethea-window-test`). O experimento 3 do instalador já foi
      descartado na investigação de 26/11 ("Falhas conhecidas do CI"). Em
@@ -315,7 +320,12 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
   falha sem deixar função sem uso, mude a condição (por exemplo
   `if (!x || true)`) em vez de apagar a chamada. Ao resolver conflito no
   `ProjectSettings.xml`, o `</member>` fica fora do trecho em conflito: valide
-  o XML sempre. Não encadeie `git push` depois do `prek` com `;`.
+  o XML sempre. Não encadeie `git push` depois do `prek` com `;`. Não faça
+  merge de PR que mexe em `.github/workflows/` enquanto o `🔥 Erethea Release`
+  roda: a tag é criada no commit compilado e, se os workflows dele já
+  diferem dos do `main`, o token do workflow não pode criá-la (HTTP 403
+  "Resource not accessible by integration" no passo "Publish the release";
+  aconteceu com a primeira tentativa da `4.8.0-beta.2`, 29/11).
 
 ## O que é a Erethea
 
