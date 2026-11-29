@@ -1680,18 +1680,38 @@ clipe no compasso (`tests/erethea/test_erethea_wav_bpm.cpp`,
 
 ## Lançar uma versão
 
-As versões da Erethea têm numeração própria (`0.2.0`, `0.2.0-beta.1`),
-separada da versão da Godot em que se baseiam. Para lançar, crie a tag no
-`main` e envie:
+O número da Erethea segue o da Godot em que ela se baseia (pedido do Kaiky em
+28/11): hoje a base é a Godot 4.8 beta, então as versões são `4.8.0-beta.1`,
+`4.8.0-beta.2`...; quando a base for a Godot 4.8 estável, `4.8.0`. O número
+depois de `beta.` só conta as versões da Erethea (não é o beta da Godot) e fica
+onde a máquina precisa: a tag, o nome da build e a comparação do atualizador.
+Quem usa vê o nome curto, **"Erethea 4.8 beta"**, com a data e o código do
+commit da compilação ao lado, que diferenciam uma versão da outra:
+"Erethea 4.8 beta · 2026-11-28 · 0415c19f9". É assim na janela (canto de baixo
+do editor e do gerenciador de projetos), no título do release, no instalador e
+no aviso de atualização (`EretheaUpdate::get_display_version()` e
+`get_version_label()`). O identificador interno da Godot (`4.8.beta`, o que o
+`--version` mostra) não muda.
+
+Para lançar, crie a tag no `main` e envie:
 
 ```sh
-git tag v0.2.0 && git push origin v0.2.0
+git tag v4.8.0-beta.2 && git push origin v4.8.0-beta.2
 ```
 
 O workflow `🔥 Erethea Release` compila o editor do Windows com
-`BUILD_NAME=erethea-0.2.0`, confere o projeto de teste, gera o instalador e
-publica o release no GitHub com o arquivo `erethea-setup-x86_64.exe`. Uma
-versão com traço (`-beta.1`) sai como prerelease.
+`BUILD_NAME=erethea-4.8.0-beta.2`, confere o projeto de teste, gera o
+instalador e publica o release no GitHub com o arquivo
+`erethea-setup-x86_64.exe`, com o título "Erethea Engine 4.8 beta · <data> ·
+<commit>". O release sai como o mais novo do GitHub (o link "latest" que a
+Fornalha usa aponta para ele), mesmo sendo beta da Godot; a opção
+*test_build* o marca como prerelease, uma versão de teste que o link "latest"
+pula. O editor sabe que é beta pelo traço no número, não pela marca do GitHub.
+
+As versões 1.0.0 a 1.0.3 usavam numeração própria. Uma 1.0.3 instalada, no
+modo "Auto", só aceita versões estáveis, então não oferece a 4.8 beta: o
+Kaiky instala a primeira 4.8 beta pelo instalador (decidido por ele em 28/11),
+e daí em diante a atualização automática encontra as próximas.
 
 Quem não pode enviar tags (as sessões do Claude Code na nuvem só enviam
 branches) lança rodando o workflow à mão no `main`, na aba Actions, com a
@@ -1712,8 +1732,8 @@ desenvolvimento (sem `BUILD_NAME=erethea-<versão>`) não procuram atualizaçõe
 O instalador deixa o que fez em `%TEMP%\erethea-update.log`, para descobrir por
 que uma atualização falhou.
 
-Quem quer testar as versões de teste (como `0.3.0-beta.1`) mesmo estando numa
-versão estável liga, nas Configurações do Editor, a opção
+Quem está numa versão estável e quer também as versões com traço (como
+`4.9.0-beta.1`) liga, nas Configurações do Editor, a opção
 `erethea/update/prereleases`. Ela vem desligada: sem ela, os modos "Check
 Newest Stable" e "Check Newest Patch" (e o "Auto" numa versão estável) ignoram
 as versões de teste, como sempre. Ligada, elas também são oferecidas.

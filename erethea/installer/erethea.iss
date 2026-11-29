@@ -3,7 +3,7 @@
 ; Build from the repository root, with the editor executable already in
 ; erethea/installer/ under the name erethea.exe:
 ;
-;     ISCC.exe /DMyAppVersion=4.8 erethea\installer\erethea.iss
+;     ISCC.exe /DMyAppVersion=4.8.0-beta.2 "/DMyAppDisplayVersion=4.8 beta" erethea\installer\erethea.iss
 ;
 ; The installer runs without administrator rights and can add Erethea to the
 ; user's PATH. It installs next to Godot without touching it: different
@@ -15,6 +15,12 @@
 #ifndef MyAppVersion
   #define MyAppVersion "4.8"
 #endif
+; What people see: the short name of the version with the date and the commit
+; of the build, as the editor shows it in its window (the release workflow
+; passes it).
+#ifndef MyAppDisplayVersion
+  #define MyAppDisplayVersion MyAppVersion
+#endif
 #define MyAppName "Erethea Engine"
 #define MyAppPublisher "Erethea Engine contributors"
 #define MyAppURL "https://github.com/kaikyolf29-hub/-Erethea-Engine"
@@ -23,9 +29,10 @@
 [Setup]
 AppId={{B7E2C9A4-5F1D-4E8B-9C3A-2D6F0E1A7B54}
 AppName={#MyAppName}
-AppVersion={#MyAppVersion}
+AppVersion={#MyAppDisplayVersion}
+AppVerName={#MyAppName} {#MyAppDisplayVersion}
 ; Keep the Add/Remove Programs name without the version, it has its own column.
-AppVerName={#MyAppName}
+UninstallDisplayName={#MyAppName}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}

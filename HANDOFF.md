@@ -111,7 +111,7 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
   relatórios `RELATORIO_ERETHEA.md` e `RELATORIO.md` enviados pelo Kaiky):
   quase tudo funcionou (ponte, `montar.gd`, `--agent-test`, 22 ferramentas do
   MCP, cabelo de frente). Ordem fixada pelo Kaiky: **1)** corrigir as falhas da
-  Erethea do relatório e lançar a 1.0.4; **2)** reflexos por ray tracing (ele
+  Erethea do relatório e lançar (virou a primeira 4.8 beta, abaixo); **2)** reflexos por ray tracing (ele
   insiste que não seja esquecido) e o pacote de IA: `run_script` no MCP com
   desfazer (o contrato da Fornalha já espera esse nome; ao lançar, mandar a ela
   o nome, os argumentos e o retorno exatos), animação por texto no editor com o
@@ -146,7 +146,7 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
     menos a primeira e o `--import`. Correção genérica: vale propor à Godot. O
     teste do MCP grava um `.gltf` em duas metades e falha sem a correção
     (`glTF: Error parsing .gltf JSON data`).
-  - **Feito (PR do cabelo de 28/11):** as duas falhas do cabelo fio a fio
+  - **Feito (#66, cabelo, 28/11):** as duas falhas do cabelo fio a fio
     reproduzidas numa cabeça em tamanho real (12 mil fios de 0,7 mm sobre uma
     camada escura; experimento fora do repositório, as medidas estão no
     `erethea/README.md`, "Cabelo fio a fio"). Normal da casca nunca para baixo
@@ -157,7 +157,7 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
     da Fornalha: as manchas retas e o escuro dele são do shader dela (dizer à
     Fornalha na próxima rodada, junto com escurecer a camada de baixo e tirar o
     brilho dela, que aparece nas falhas da coroa).
-  - **Feito (PR da conferência pelo MCP de 28/11):** `get_scene_tree` com
+  - **Feito (#67, conferência pelo MCP, 28/11):** `get_scene_tree` com
     `include_instances` desce nas cenas e modelos instanciados (nós marcados
     `in_instance`, só leitura; `get_node_properties` lê, `set_node_properties`
     recusa), e todo `AnimationPlayer` traz `animations` e todo `Skeleton3D`
@@ -179,8 +179,24 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
     mesmo segundo e falha sem a correção. E o teste do terreno da importação da
     Fornalha desliga a construção automática: ela corria contra o
     `build_fornalha_scenes` do teste (falhou duas vezes seguidas aqui).
-  - **Falta da parte 1:** lançar a 1.0.4 depois dos PRs do cabelo e da
-    conferência.
+  - **Número da versão (decidido pelo Kaiky em 28/11, sem 1.0.4):** o
+    número público segue o da Godot em que a Erethea se baseia. A primeira é a
+    `v4.8.0-beta.1`, a segunda feita sobre a Godot 4.8 beta é a
+    `v4.8.0-beta.2`, e assim por diante; quando a Godot 4.8 estável sair e a
+    Erethea passar para ela, vem a `v4.8.0`. O contador (`.1`, `.2`) só
+    aparece onde a máquina precisa (tag, nome da compilação, comparação do
+    atualizador). As pessoas veem o nome curto, **"Erethea 4.8 beta"**, com a
+    data e o código da compilação ao lado: na janela do editor (botão da
+    versão no canto), no título do release (por exemplo `Erethea Engine 4.8 beta ·
+    2026-11-28 · 0415c19f9`), no instalador e no aviso de atualização. O
+    identificador interno da Godot (`4.8.beta`, `--version`) não muda. Como
+    a 1.0.3 é estável e o modo automático do atualizador pula versões com
+    traço, ela não oferece a 4.8 beta: o Kaiky escolheu baixar o instalador
+    uma vez, por cima da 1.0.3 (sem versão-ponte). Detalhes em
+    `erethea/README.md`, "Lançar uma versão".
+  - **Falta da parte 1:** lançar a `4.8.0-beta.1` depois do PR do nome curto
+    (`publish` marcado, `test_build` desmarcado) e mandar ao Kaiky o link do
+    instalador.
 - **PRs abertos**: nenhum. Regra para os próximos: merge um
   por vez, com o CI inteiro verde e conferindo conflito com o `main` antes;
   se conflitar, junte o `main`, valide o `doc/classes/ProjectSettings.xml` com
@@ -215,7 +231,10 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
   no commit compilado e publica o release.
 - **Próximos passos**:
   1. Terminar a parte 1 do teste noturno de 28/11 (bloco acima) e lançar a
-     1.0.4; depois as partes 2 e 3, na ordem.
+     `4.8.0-beta.1`; depois as partes 2 e 3, na ordem. Já prontos em branches
+     locais da sessão de 28/11 (refazer sobre o `main` se a sessão acabou):
+     `run_script`, animação por texto, conferência da cena e a logo desenhada
+     para cada tamanho.
   2. O 0xC0000409 do teste da janela, só se o ProcDump pegar um dump
      (artefato `erethea-window-test`). O experimento 3 do instalador já foi
      descartado na investigação de 26/11 ("Falhas conhecidas do CI"). Em
@@ -1108,6 +1127,14 @@ revisados aqui antes do merge.
     de 1.0.0 para 1.0.1 é o passo 11 do teste do Kaiky).
 - Rodar de novo um job reaproveita o artefato do build da mesma execução; para
   um build novo, suba um commit.
+- **28/11: travou muito mais.** O passo "Update silently" travou na rodada do
+  `main` do #64, na primeira tentativa do #66 e do #67 e nas três primeiras do
+  #68 (sempre no mesmo passo, com os anteriores passando). As três do #68
+  usaram o mesmo artefato do build (refazer um job não compila de novo), como
+  na queda do teste da janela que só passou com um build novo. Então a
+  próxima tentativa vem de um build novo. O Kaiky decidiu (28/11) que, quando
+  só esse job trava nesse passo, ele é refeito até passar; travando em outro
+  passo, investigue.
 
 ## Detalhes técnicos úteis
 

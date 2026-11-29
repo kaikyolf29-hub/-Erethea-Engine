@@ -48,6 +48,27 @@ TEST_CASE("[EretheaUpdate] Version of a build") {
 	CHECK(EretheaUpdate::get_version_from_build_name("erethea-main").is_empty());
 }
 
+TEST_CASE("[EretheaUpdate] Short name of a version") {
+	CHECK(EretheaUpdate::get_display_version("4.8.0-beta.1") == "4.8 beta");
+	CHECK(EretheaUpdate::get_display_version("4.8.0-beta.12") == "4.8 beta");
+	CHECK(EretheaUpdate::get_display_version("4.8.0") == "4.8");
+	CHECK(EretheaUpdate::get_display_version("4.8.1") == "4.8.1");
+	CHECK(EretheaUpdate::get_display_version("4.9.0-rc.2") == "4.9 rc");
+	CHECK(EretheaUpdate::get_display_version("v4.8.0-beta.3") == "4.8 beta");
+	// A prerelease that is only a number keeps no stage.
+	CHECK(EretheaUpdate::get_display_version("4.8.0-3") == "4.8");
+	// What can't be read is shown as it is.
+	CHECK(EretheaUpdate::get_display_version("main") == "main");
+}
+
+TEST_CASE("[EretheaUpdate] Version shown in the editor") {
+	// 2026-11-28 12:00:00 UTC.
+	const uint64_t time = 1795867200;
+	CHECK(EretheaUpdate::get_version_label("4.8.0-beta.1", time, "0415c19f9f9bb68dcc93a7bd2e6fbadd4e06ede2") == String::utf8("Erethea 4.8 beta · 2026-11-28 · 0415c19f9"));
+	CHECK(EretheaUpdate::get_version_label("4.8.0", time, "") == String::utf8("Erethea 4.8 · 2026-11-28"));
+	CHECK(EretheaUpdate::get_version_label("", 0, "abc") == String::utf8("Erethea (development build) · abc"));
+}
+
 TEST_CASE("[EretheaUpdate] Version comparison") {
 	CHECK(EretheaUpdate::compare_versions("0.1.0", "0.2.0") < 0);
 	CHECK(EretheaUpdate::compare_versions("0.10.0", "0.9.0") > 0);
@@ -77,17 +98,18 @@ TEST_CASE("[EretheaUpdate] Version comparison") {
 
 // A shortened answer of the GitHub API, newest release first.
 static Array get_releases() {
-	const String json = R"([
-		{"tag_name": "v0.4.0-beta.1", "draft": false, "prerelease": true, "html_url": "https://example.com/v0.4.0-beta.1", "assets": []},
+	// UTF-8, as the editor reads GitHub's answer.
+	const String json = String::utf8(R"([
+		{"tag_name": "v0.4.0-beta.1", "name": "Erethea Engine 0.4 beta · 2026-11-28 · 0415c19f9", "draft": false, "prerelease": true, "html_url": "https://example.com/v0.4.0-beta.1", "assets": []},
 		{"tag_name": "v0.5.0", "draft": true, "prerelease": false, "html_url": "https://example.com/v0.5.0", "assets": []},
-		{"tag_name": "v0.3.1", "draft": false, "prerelease": false, "html_url": "https://example.com/v0.3.1", "assets": [
+		{"tag_name": "v0.3.1", "name": "Erethea Engine 0.3.1", "draft": false, "prerelease": false, "html_url": "https://example.com/v0.3.1", "assets": [
 			{"name": "erethea-setup-x86_64.exe", "browser_download_url": "https://example.com/v0.3.1/erethea-setup-x86_64.exe", "digest": "sha256:ABCDEF0123"},
 			{"name": "other.zip", "browser_download_url": "https://example.com/v0.3.1/other.zip"}
 		]},
 		{"tag_name": "nightly", "draft": false, "prerelease": true, "html_url": "https://example.com/nightly", "assets": []},
 		{"tag_name": "v0.3.0", "draft": false, "prerelease": false, "html_url": "https://example.com/v0.3.0", "assets": []},
 		{"tag_name": "v0.2.0", "draft": false, "prerelease": false, "html_url": "https://example.com/v0.2.0", "assets": []}
-	])";
+	])");
 	return JSON::parse_string(json);
 }
 
@@ -99,6 +121,7 @@ TEST_CASE("[EretheaUpdate] Newest stable release") {
 	CHECK(release.page_url == "https://example.com/v0.3.1");
 	CHECK(release.installer_url == "https://example.com/v0.3.1/erethea-setup-x86_64.exe");
 	CHECK(release.installer_sha256 == "abcdef0123");
+	CHECK(release.label == "0.3.1");
 }
 
 TEST_CASE("[EretheaUpdate] Newest release, prereleases included") {
@@ -107,6 +130,8 @@ TEST_CASE("[EretheaUpdate] Newest release, prereleases included") {
 	CHECK(release.version == "0.4.0-beta.1");
 	CHECK(release.prerelease);
 	CHECK(release.installer_url.is_empty());
+	// The label comes from the release's title, as the new version shows it.
+	CHECK(release.label == String::utf8("0.4 beta · 2026-11-28 · 0415c19f9"));
 
 	// Drafts are never offered.
 	CHECK_FALSE(EretheaUpdate::find_newer_release(get_releases(), "0.4.0", false, false, release));
@@ -132,6 +157,17 @@ TEST_CASE("[EretheaUpdate] Patch releases only") {
 	REQUIRE(EretheaUpdate::find_newer_release(get_releases(), "0.3.0", true, true, release));
 	CHECK(release.version == "0.3.1");
 	CHECK_FALSE(EretheaUpdate::find_newer_release(get_releases(), "0.2.0", true, true, release));
+}
+
+TEST_CASE("[EretheaUpdate] Label of a release with another title") {
+	const Array releases = JSON::parse_string(R"([
+		{"tag_name": "v4.8.0-beta.2", "name": "A title by hand", "draft": false, "prerelease": true, "html_url": "https://example.com/b2", "assets": []},
+		{"tag_name": "v4.8.0-beta.1", "draft": false, "prerelease": true, "html_url": "https://example.com/b1", "assets": []}
+	])");
+	EretheaUpdate::Release release;
+	REQUIRE(EretheaUpdate::find_newer_release(releases, "4.8.0-beta.1", false, false, release));
+	CHECK(release.version == "4.8.0-beta.2");
+	CHECK(release.label == "4.8 beta");
 }
 
 TEST_CASE("[EretheaUpdate] No update") {

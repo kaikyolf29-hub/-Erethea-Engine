@@ -32,6 +32,7 @@
 
 #include "core/io/file_access.h"
 #include "core/os/os.h"
+#include "core/os/time.h"
 #include "core/variant/dictionary.h"
 #include "core/version.h"
 
@@ -47,6 +48,22 @@ String EretheaUpdate::get_version_from_build_name(const String &p_build_name) {
 
 String EretheaUpdate::get_current_version() {
 	return get_version_from_build_name(GODOT_VERSION_BUILD);
+}
+
+String EretheaUpdate::get_version_label(const String &p_version, uint64_t p_commit_time, const String &p_commit_hash) {
+	PackedStringArray parts;
+	parts.push_back(p_version.is_empty() ? String("Erethea (development build)") : "Erethea " + get_display_version(p_version));
+	if (p_commit_time > 0) {
+		parts.push_back(Time::get_singleton()->get_date_string_from_unix_time(p_commit_time));
+	}
+	if (!p_commit_hash.is_empty()) {
+		parts.push_back(p_commit_hash.left(9));
+	}
+	return String::utf8(" · ").join(parts);
+}
+
+String EretheaUpdate::get_current_version_label() {
+	return get_version_label(get_current_version(), GODOT_VERSION_TIMESTAMP, GODOT_VERSION_HASH);
 }
 
 // Splits "1.2.3-beta.4" into its numbers and its prerelease part.
@@ -90,6 +107,25 @@ bool EretheaUpdate::is_prerelease(const String &p_version) {
 	int numbers[3];
 	String prerelease;
 	return _parse_version(p_version, numbers, prerelease) && !prerelease.is_empty();
+}
+
+String EretheaUpdate::get_display_version(const String &p_version) {
+	int numbers[3];
+	String prerelease;
+	if (!_parse_version(p_version, numbers, prerelease)) {
+		return p_version;
+	}
+	String name = itos(numbers[0]) + "." + itos(numbers[1]);
+	if (numbers[2] != 0) {
+		name += "." + itos(numbers[2]);
+	}
+	// The counter after the stage ("beta.2") only tells Erethea's releases
+	// apart; the date and the commit do that for people.
+	const String stage = prerelease.get_slicec('.', 0);
+	if (!stage.is_empty() && !stage.is_valid_int()) {
+		name += " " + stage;
+	}
+	return name;
 }
 
 // Compares prerelease parts like SemVer: identifiers separated by dots,
@@ -186,6 +222,12 @@ bool EretheaUpdate::find_newer_release(const Array &p_releases, const String &p_
 		r_release.version = version;
 		r_release.prerelease = prerelease;
 		r_release.page_url = release.get("html_url", "");
+		// The release workflow titles releases "Erethea Engine <label>", with
+		// the label that the new version shows in its window.
+		r_release.label = String(release.get("name", "")).strip_edges().trim_prefix("Erethea Engine").strip_edges();
+		if (r_release.label.is_empty() || !r_release.label.begins_with(get_display_version(version))) {
+			r_release.label = get_display_version(version);
+		}
 		const Array assets = release.get("assets", Array());
 		for (const Variant &asset_item : assets) {
 			if (asset_item.get_type() != Variant::DICTIONARY) {
