@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="EretheaRayTracedReflections" inherits="CompositorEffect" api_type="core" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Ray traced reflections, for the Forward+ renderer on graphics cards with ray tracing. Erethea only.
+	</brief_description>
+	<description>
+		Replaces the tracing pass of the screen space reflections, which must be on in the [Environment] ([member Environment.ssr_enabled]; [member ProjectSettings.rendering/erethea/reflections/mode] turns them on). From the surface seen in each pixel, a ray goes in the mirror direction against the geometry within [member max_distance] of the camera, visible or not. Where it hits something the camera sees, the reflection takes its color from the screen, as the screen space reflections do, but the hit itself is exact: nothing hidden behind something else gets reflected, and no reflection is stretched from the wrong surface. Where the hit isn't on the screen, or the ray hits nothing, the environment's own reflection stays (SDFGI, reflection probes or the sky). The roughness of the surfaces blurs the reflections as in the screen space reflections, and the rough ones are left to the environment.
+		Meshes (also with a skeleton or blend shapes, in the pose drawn) and MultiMeshes are traced against; particles aren't yet.
+		Add it to a [Compositor] on the [WorldEnvironment] or the [Camera3D], or let [member ProjectSettings.rendering/erethea/ray_tracing/reflections] add it to the running scenes. It needs the Forward+ renderer and a graphics card with ray queries (NVIDIA RTX, AMD Radeon RX 6000 or newer, Intel Arc); elsewhere it does nothing and the screen space reflections trace as usual.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="max_distance" type="float" setter="set_max_distance" getter="get_max_distance" default="100.0">
+			How far from the camera the geometry that the rays can hit goes, in meters.
+		</member>
+	</members>
+</class>

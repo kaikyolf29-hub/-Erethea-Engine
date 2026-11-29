@@ -292,6 +292,63 @@ confere as duas configurações juntas.
 erethea --path erethea/tests/raytracing/contact_scene --fixed-fps 30 -- --out="$PWD/capturas/contato.png"
 ```
 
+**Reflexos em qualquer placa, inclusive a RX 580.** A configuração
+`rendering/erethea/reflections/mode` liga reflexos nas cenas do jogo rodando,
+no Forward+, sem ray tracing: os reflexos em espaço de tela da Godot (SSR) para
+o que a câmera vê, nítidos, e o SDFGI para o que ela não vê (o que está acima da
+tela, atrás da câmera ou escondido atrás de outra coisa), mais borrado, que
+também traz a iluminação global dele (luz rebatida). Os dois são da própria
+Godot; a Erethea só os liga no `Environment` de cada `WorldEnvironment` e de
+cada câmera que tem o seu, sem salvar nada na cena. Um ambiente que já tem um
+deles fica com os valores que o dev escolheu. Numa cena com `LightmapGI` ou
+`VoxelGI` (iluminação global própria), o SDFGI não liga, e desliga se um deles
+aparecer depois.
+
+Os valores são `Disabled`, `Automatic` (o padrão), `Screen Space` (só o SSR) e
+`Screen Space and SDFGI`. `Automatic` liga os dois quando o preset de qualidade
+é `Automatic` e a placa é dedicada (`Balanced` ou `Cinematic`), como a RX 580;
+na integrada, não (o SDFGI custa caro nela). Projetos da Godot (preset
+`Disabled`) não mudam, então a cena de referência continua igual à Godot. O
+custo na RX 580 ainda não foi medido nela; fica para o teste final.
+
+O teste `erethea/tests/raytracing/reflections_scene` tem um chão espelhado, uma
+bola vermelha que a câmera vê e um painel verde acima da tela. Ele confere que a
+configuração ligou os dois, que o chão reflete a bola e o painel, que sem o
+SDFGI o painel some do reflexo e a bola fica (SSR) e que sem os dois a bola
+some também. Imprime `ERETHEA_REFLECTIONS_OK`; o CI roda no lavapipe.
+
+```sh
+erethea --path erethea/tests/raytracing/reflections_scene --fixed-fps 30 -- --out="$PWD/capturas/reflexos.png"
+```
+
+**Reflexos por ray tracing (`EretheaRayTracedReflections`).** Nas placas com
+ray tracing, um `CompositorEffect` troca o traçado dos reflexos em espaço de
+tela por raios de verdade: de cada pixel sai um raio na direção do espelho,
+contra a geometria até `max_distance` metros da câmera (a mesma estrutura das
+sombras por ray tracing, montada uma vez por quadro para os dois efeitos).
+Onde ele acerta algo que a câmera vê, a cor vem da tela, como no SSR, mas o
+acerto é exato: nada escondido atrás de outra coisa aparece no reflexo, e
+nenhum reflexo sai esticado da superfície errada. Onde o ponto acertado não
+está na tela, ou o raio não acerta nada, fica o reflexo do ambiente (SDFGI,
+sondas de reflexo ou o céu). O borrado das superfícies ásperas e a mistura com
+o resto são os da Godot, que rodam depois sem mudar
+(`SSEffects::erethea_trace_reflections`, com `// Erethea:` em
+`ss_effects.cpp`). Ele precisa do SSR ligado no ambiente, que o
+`rendering/erethea/reflections/mode` liga.
+
+`rendering/erethea/ray_tracing/reflections` (`Disabled`, `Automatic`, que é o
+padrão, ou `Enabled`) o põe nas cenas do jogo rodando: `Automatic` liga quando
+o preset de qualidade `Automatic` escolhe `Cinematic` (placa dedicada com ray
+tracing). Na RX 580 e nas outras placas sem ray tracing, o efeito só avisa e o
+SSR traça como sempre; o CI prova isso no WARP do Direct3D 12. No lavapipe,
+que tem ray query, o mesmo teste dos reflexos passa com `--rt`, que acrescenta o
+efeito. A velocidade numa RTX ainda não foi medida nela; fica para o teste
+final.
+
+```sh
+erethea --verbose --path erethea/tests/raytracing/reflections_scene --fixed-fps 30 -- --rt --out="$PWD/capturas/reflexos_rt.png"
+```
+
 ## Geometria densa
 
 Para modelos de milhões de triângulos sem LOD feito à mão (castelos, vilas,

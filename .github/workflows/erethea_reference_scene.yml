@@ -262,6 +262,32 @@ jobs:
             --audio-driver Dummy --fixed-fps 30 -- --out="$PWD/captures/contact_shadows/cube.png" 2>&1 | tee contact_shadows.log
           grep -q "ERETHEA_CONTACT_SHADOWS_OK" contact_shadows.log
 
+      # Reflections without ray tracing (rendering/erethea/reflections/mode):
+      # screen space for what the camera sees, SDFGI for what it doesn't
+      # (erethea/tests/raytracing/reflections_scene).
+      - name: Check the reflections
+        if: always() && hashFiles('captures/erethea/results.json') != ''
+        env:
+          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
+        run: |
+          mkdir -p captures/reflections
+          xvfb-run -a -s "-screen 0 1280x720x24" "$ERETHEA" --path erethea/tests/raytracing/reflections_scene \
+            --audio-driver Dummy --fixed-fps 30 -- --out="$PWD/captures/reflections/floor.png" 2>&1 | tee reflections.log
+          grep -q "ERETHEA_REFLECTIONS_OK" reflections.log
+
+      # The same, traced with ray tracing (EretheaRayTracedReflections): the
+      # lavapipe has ray queries.
+      - name: Check the ray traced reflections
+        if: always() && hashFiles('captures/erethea/results.json') != ''
+        env:
+          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
+        run: |
+          mkdir -p captures/rt_reflections
+          xvfb-run -a -s "-screen 0 1280x720x24" "$ERETHEA" --verbose --path erethea/tests/raytracing/reflections_scene \
+            --audio-driver Dummy --fixed-fps 30 -- --rt --out="$PWD/captures/rt_reflections/floor.png" 2>&1 | tee rt_reflections.log
+          grep -q "reflections traced with ray tracing" rt_reflections.log
+          grep -q "ERETHEA_REFLECTIONS_OK" rt_reflections.log
+
       - name: Upload the captures
         if: always()
         uses: actions/upload-artifact@v7

@@ -31,10 +31,13 @@
 #pragma once
 
 #include "../erethea_contact_shadows.h"
+#include "../erethea_ray_traced_reflections.h"
 #include "../erethea_ray_traced_shadows.h"
+#include "../erethea_reflections.h"
 #include "../erethea_scene_effects.h"
 
 #include "core/config/project_settings.h"
+#include "scene/resources/environment.h"
 #include "tests/test_macros.h"
 
 namespace TestEretheaRayTracing {
@@ -141,6 +144,100 @@ TEST_CASE("[Modules][EretheaRayTracing] Contact shadows added by the project set
 		CHECK_FALSE(CS::is_added_to_scenes(CS::SUN_DISABLED, true, EretheaSceneEffects::QUALITY_BALANCED));
 		CHECK(CS::is_added_to_scenes(CS::SUN_ENABLED, true, EretheaSceneEffects::QUALITY_UNKNOWN));
 	}
+}
+
+TEST_CASE("[Modules][EretheaRayTracing] Reflections chosen by the project setting") {
+	using R = EretheaReflections;
+	const int unknown = EretheaSceneEffects::QUALITY_UNKNOWN;
+
+	SUBCASE("Default: Automatic") {
+		CHECK(int(ProjectSettings::get_singleton()->get_setting_with_override(R::MODE_SETTING)) == R::MODE_AUTOMATIC);
+	}
+
+	SUBCASE("Automatic: both on discrete graphics cards, nothing on integrated ones") {
+		for (int preset : { int(EretheaSceneEffects::QUALITY_BALANCED), int(EretheaSceneEffects::QUALITY_CINEMATIC) }) {
+			const R::Choice choice = R::get_choice(R::MODE_AUTOMATIC, true, preset);
+			CHECK(choice.screen_space);
+			CHECK(choice.sdfgi);
+		}
+		for (int preset : { int(EretheaSceneEffects::QUALITY_LOW), unknown }) {
+			const R::Choice choice = R::get_choice(R::MODE_AUTOMATIC, true, preset);
+			CHECK_FALSE(choice.screen_space);
+			CHECK_FALSE(choice.sdfgi);
+		}
+	}
+
+	SUBCASE("The other modes, on every graphics card") {
+		R::Choice choice = R::get_choice(R::MODE_SCREEN_SPACE, true, unknown);
+		CHECK(choice.screen_space);
+		CHECK_FALSE(choice.sdfgi);
+		choice = R::get_choice(R::MODE_SCREEN_SPACE_AND_SDFGI, true, EretheaSceneEffects::QUALITY_LOW);
+		CHECK(choice.screen_space);
+		CHECK(choice.sdfgi);
+		choice = R::get_choice(R::MODE_DISABLED, true, EretheaSceneEffects::QUALITY_CINEMATIC);
+		CHECK_FALSE(choice.screen_space);
+		CHECK_FALSE(choice.sdfgi);
+	}
+
+	SUBCASE("Nothing outside Forward+") {
+		const R::Choice choice = R::get_choice(R::MODE_SCREEN_SPACE_AND_SDFGI, false, EretheaSceneEffects::QUALITY_CINEMATIC);
+		CHECK_FALSE(choice.screen_space);
+		CHECK_FALSE(choice.sdfgi);
+	}
+}
+
+TEST_CASE("[Modules][EretheaRayTracing] Reflections turned on in an environment") {
+	using R = EretheaReflections;
+	R::Choice both;
+	both.screen_space = true;
+	both.sdfgi = true;
+	Ref<Environment> environment;
+	environment.instantiate();
+
+	SUBCASE("Both turned on") {
+		CHECK(R::apply(environment.ptr(), both, false));
+		CHECK(environment->is_ssr_enabled());
+		CHECK(environment->is_sdfgi_enabled());
+		// Nothing left to change.
+		CHECK_FALSE(R::apply(environment.ptr(), both, false));
+	}
+
+	SUBCASE("No SDFGI where the scene has its own global illumination") {
+		CHECK(R::apply(environment.ptr(), both, true));
+		CHECK(environment->is_ssr_enabled());
+		CHECK_FALSE(environment->is_sdfgi_enabled());
+	}
+
+	SUBCASE("The environment's own values are kept") {
+		environment->set_ssr_enabled(true);
+		environment->set_ssr_max_steps(32);
+		R::Choice screen_space;
+		screen_space.screen_space = true;
+		CHECK_FALSE(R::apply(environment.ptr(), screen_space, false));
+		CHECK(environment->get_ssr_max_steps() == 32);
+		CHECK_FALSE(environment->is_sdfgi_enabled());
+	}
+}
+
+TEST_CASE("[Modules][EretheaRayTracing] Ray traced reflections added by the project setting") {
+	using RTR = EretheaRayTracedReflections;
+	Ref<RTR> reflections;
+	reflections.instantiate();
+	CHECK(reflections->get_max_distance() == doctest::Approx(100.0));
+	reflections->set_max_distance(0.0);
+	CHECK(reflections->get_max_distance() == doctest::Approx(1.0));
+	// It reads the normals and roughness of the depth pre-pass.
+	CHECK(reflections->get_needs_normal_roughness());
+
+	CHECK(int(ProjectSettings::get_singleton()->get_setting_with_override(RTR::SETTING)) == RTR::MODE_AUTOMATIC);
+	// Never without ray tracing.
+	CHECK_FALSE(RTR::is_added_to_scenes(RTR::MODE_ENABLED, false, true));
+	CHECK_FALSE(RTR::is_added_to_scenes(RTR::MODE_AUTOMATIC, false, true));
+	// "Automatic" only where the quality preset picks "Cinematic".
+	CHECK(RTR::is_added_to_scenes(RTR::MODE_AUTOMATIC, true, true));
+	CHECK_FALSE(RTR::is_added_to_scenes(RTR::MODE_AUTOMATIC, true, false));
+	CHECK(RTR::is_added_to_scenes(RTR::MODE_ENABLED, true, false));
+	CHECK_FALSE(RTR::is_added_to_scenes(RTR::MODE_DISABLED, true, true));
 }
 
 } // namespace TestEretheaRayTracing
