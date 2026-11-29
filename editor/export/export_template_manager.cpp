@@ -48,6 +48,7 @@
 #include "editor/gui/editor_bottom_panel.h"
 #include "editor/gui/editor_file_dialog.h"
 #include "editor/gui/progress_dialog.h"
+#include "editor/project_manager/erethea_update.h"
 #include "editor/settings/editor_settings.h"
 #include "editor/themes/editor_scale.h"
 #include "scene/gui/box_container.h"
@@ -68,6 +69,12 @@ void ExportTemplateManager::_request_mirrors() {
 	mirrors_list->clear();
 	mirrors_empty = true;
 	_update_install_button();
+
+	// Erethea: Erethea's export templates, built with its modules, are in its
+	// own GitHub releases. Godot's mirrors only have Godot's templates.
+	if (_erethea_request_mirrors()) {
+		return;
+	}
 
 	// Downloadable export templates are only available for stable and official alpha/beta/RC builds
 	// (which always have a number following their status, e.g. "alpha1").
@@ -91,6 +98,30 @@ void ExportTemplateManager::_request_mirrors() {
 		const String mirrors_metadata_url = vformat("https://godotengine.org/mirrorlist/%s.json", GODOT_VERSION_FULL_CONFIG);
 		mirrors_requester->request(mirrors_metadata_url);
 	}
+}
+
+bool ExportTemplateManager::_erethea_request_mirrors() {
+	const String version = EretheaUpdate::get_current_version();
+	if (version.is_empty()) {
+		_set_empty_mirror_list();
+		mirrors_list->set_tooltip_text(TTRC("Development builds of Erethea have no export templates to download. Build them with SCons (target=template_debug and target=template_release)."));
+	} else if (!_is_online()) {
+		_set_empty_mirror_list();
+		mirrors_list->set_tooltip_text(TTRC("Template downloading is disabled in offline mode."));
+	} else {
+		mirrors_list->add_item(TTRC("Erethea's release on GitHub"));
+		mirrors_list->set_item_metadata(-1, EretheaUpdate::get_templates_url(version));
+		mirrors_list->set_tooltip_text(TTRC("Erethea builds the templates for Windows (64-bit). The other platforms aren't in its releases yet."));
+		mirrors_list->set_disabled(false);
+		open_mirror->set_disabled(false);
+		mirrors_empty = false;
+		_update_install_button();
+	}
+	return true;
+}
+
+bool ExportTemplateManager::_erethea_offers_template(TemplateID p_id) {
+	return p_id == TemplateID::WINDOWS_X86_64 || p_id == TemplateID::ICU_DATA;
 }
 
 void ExportTemplateManager::_mirrors_request_completed(int p_result, int p_response_code, const PackedStringArray &p_headers, const PackedByteArray &p_body) {
@@ -677,9 +708,20 @@ void ExportTemplateManager::_fill_template_tree(Tree *p_tree, const HashMap<Temp
 	for (const KeyValue<PlatformID, PlatformInfo> &KV : platform_map) {
 		const PlatformInfo &template_platform = KV.value;
 
+		// Erethea: Only the templates in Erethea's releases can be downloaded.
+		LocalVector<TemplateID> platform_templates;
+		for (TemplateID id : template_platform.templates) {
+			if (is_installed_tree || _erethea_offers_template(id)) {
+				platform_templates.push_back(id);
+			}
+		}
+		if (platform_templates.is_empty()) {
+			continue;
+		}
+
 		bool all_installed = true;
 		bool any_installed = false;
-		for (TemplateID id : template_platform.templates) {
+		for (TemplateID id : platform_templates) {
 			if (p_installed_template_files.has(id) && !queued_templates.has(template_data[id].name)) {
 				any_installed = true;
 			} else {
@@ -720,7 +762,7 @@ void ExportTemplateManager::_fill_template_tree(Tree *p_tree, const HashMap<Temp
 		platform_item->set_icon(0, template_platform.icon);
 		platform_item->set_icon_max_width(0, theme_cache.icon_width);
 
-		for (TemplateID id : template_platform.templates) {
+		for (TemplateID id : platform_templates) {
 			TemplateInfo &template_info = template_data[id];
 
 			bool is_template_installed = p_installed_template_files.has(id);
@@ -735,7 +777,7 @@ void ExportTemplateManager::_fill_template_tree(Tree *p_tree, const HashMap<Temp
 			const LocalVector<String> &installed_files = is_template_installed ? p_installed_template_files[id] : empty_vector;
 
 			TreeItem *template_item;
-			if (template_platform.templates.size() == 1 && template_info.name == template_platform.name) {
+			if (platform_templates.size() == 1 && template_info.name == template_platform.name) {
 				// Single template with the same name as platform, so it can be skipped.
 				template_item = platform_item;
 			} else {

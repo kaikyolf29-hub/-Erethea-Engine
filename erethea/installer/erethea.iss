@@ -87,6 +87,13 @@ Source: "AMD_FSR_LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "libxess.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "XESS_LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+; Export templates belong to one version of Erethea, but the folder is named
+; after Godot's version (4.8.beta), which several Erethea versions share. An
+; update removes them, so the export template manager offers the new ones
+; instead of exporting games with the old engine.
+Type: filesandordirs; Name: "{userappdata}\Erethea\export_templates"
+
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon

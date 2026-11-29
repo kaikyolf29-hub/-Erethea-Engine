@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Erethea Engine</title>
+<meta name="description" content="Baixe a Erethea Engine para Windows: uma engine de jogos 2D e 3D baseada na Godot, que abre projetos da Godot como estão.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root {
+	--bg: #0b0b10;
+	--panel: #15151c;
+	--line: #2a2a33;
+	--text: #efe6d2;
+	--muted: #b9b0a0;
+	--accent: #efe6d2;
+	--accent-text: #0b0b10;
+	--ok: #8fd19e;
+	--warn: #f0c674;
+	--error: #f28b82;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+	background: var(--bg);
+	color: var(--text);
+	font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 760px; margin: 0 auto; padding: 48px 16px 64px; }
+h1, h2 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 600; }
+h1 { font-size: 2.4rem; margin: 20px 0 8px; text-align: center; letter-spacing: .02em; }
+h2 { font-size: 1.35rem; margin: 40px 0 12px; }
+p { margin: 0 0 12px; }
+a { color: var(--text); }
+.logo { display: block; margin: 0 auto; width: 150px; height: auto; }
+.tagline { text-align: center; color: var(--muted); max-width: 560px; margin: 0 auto; }
+.download { text-align: center; margin: 32px 0 8px; }
+.button {
+	display: inline-flex; align-items: center; gap: 12px;
+	background: var(--accent); color: var(--accent-text);
+	font-size: 1.2rem; font-weight: 700; text-decoration: none;
+	padding: 16px 30px; border-radius: 10px;
+	border: 2px solid var(--accent);
+}
+.button:hover, .button:focus-visible { background: transparent; color: var(--text); outline: none; }
+.button svg { width: 22px; height: 22px; }
+.version { text-align: center; color: var(--muted); font-size: .95rem; margin-top: 10px; min-height: 1.5em; }
+.panel {
+	background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+	padding: 18px 20px; margin: 16px 0;
+}
+.panel ul, .panel ol { margin: 0; padding-left: 22px; }
+.panel li { margin: 6px 0; }
+.status { display: none; border-left: 4px solid var(--ok); }
+.status.shown { display: block; }
+.status.error { border-left-color: var(--error); }
+.status h2 { margin-top: 0; font-size: 1.15rem; }
+.note { border-left: 4px solid var(--warn); }
+.muted { color: var(--muted); }
+footer { color: var(--muted); font-size: .9rem; margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
+code { background: #22222b; padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+</style>
+</head>
+<body>
+<main>
+	<img class="logo" src="logo_vertical_dark.svg" alt="Erethea Engine">
+	<h1>Erethea Engine</h1>
+	<p class="tagline">Engine de jogos 2D e 3D baseada na Godot, com janela moderna no Windows e gráficos 3D bonitos. Abre projetos da Godot como estão.</p>
+
+	<h2>Antes de baixar</h2>
+	<div class="panel">
+		<ul>
+			<li>Windows 10 ou 11, 64 bits.</li>
+			<li>Placa de vídeo com Vulkan ou Direct3D 12 (a maioria das placas dos últimos dez anos; ray tracing só nas que têm).</li>
+			<li>Uns 400 MB livres no disco. O download tem <span id="size">cerca de 100 MB</span>.</li>
+			<li>Não precisa de conta nem de permissão de administrador: a Erethea se instala só para o seu usuário.</li>
+		</ul>
+	</div>
+
+	<div class="download">
+		<a class="button" id="download" href="https://github.com/kaikyolf29-hub/-Erethea-Engine/releases/latest/download/erethea-setup-x86_64.exe">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 3h2v10.17l3.59-3.58L18 11l-6 6-6-6 1.41-1.41L11 13.17zM5 19h14v2H5z"/></svg>
+			Baixar e instalar
+		</a>
+		<p class="version" id="version" aria-live="polite">Erethea para Windows</p>
+	</div>
+
+	<div class="panel status" id="status" role="status" aria-live="polite">
+		<h2 id="status-title">O download começou</h2>
+		<p id="status-text">O navegador mostra o andamento no canto (ou na lista de downloads). Quando terminar:</p>
+		<ol>
+			<li>Abra o arquivo <code>erethea-setup-x86_64.exe</code>.</li>
+			<li>Se o Windows mostrar "O Windows protegeu o computador", clique em <strong>Mais informações</strong> e depois em <strong>Executar assim mesmo</strong>.</li>
+			<li>Siga o instalador. No fim, a Erethea abre sozinha.</li>
+		</ol>
+		<p class="muted">Se o download não começar, <a id="retry" href="https://github.com/kaikyolf29-hub/-Erethea-Engine/releases/latest">baixe pela página da versão</a>.</p>
+	</div>
+
+	<h2>Por que o Windows avisa</h2>
+	<div class="panel note">
+		<p>O instalador ainda não tem assinatura digital, então o Windows não conhece quem o fez e mostra um aviso. O arquivo vem direto do GitHub da Erethea, e o código está aberto.</p>
+		<p>Se o <strong>Controle Inteligente de Aplicativos</strong> do Windows 11 estiver ligado, ele bloqueia programas sem assinatura sem dar a opção de continuar. Nesse caso, a Erethea só vai instalar depois que tiver a assinatura, que está a caminho.</p>
+		<p>Navegadores como o Brave podem marcar o download como incomum pelo mesmo motivo: escolha manter o arquivo.</p>
+	</div>
+
+	<h2>Depois de instalada</h2>
+	<div class="panel">
+		<ul>
+			<li>A Erethea avisa no gerenciador de projetos quando sai uma versão nova e se atualiza com um clique.</li>
+			<li>Para exportar os seus jogos, ela baixa os modelos de exportação em <strong>Editor &gt; Gerenciar Modelos de Exportação</strong>.</li>
+			<li>Projetos da Godot 4 abrem sem conversão.</li>
+		</ul>
+	</div>
+
+	<footer>
+		<p>A Erethea Engine é baseada na <a href="https://godotengine.org">Godot Engine</a> e não é afiliada à Godot Foundation. Código, versões e notas no <a href="https://github.com/kaikyolf29-hub/-Erethea-Engine">GitHub</a>.</p>
+	</footer>
+</main>
+<script>
+(function () {
+	"use strict";
+	var api = "https://api.github.com/repos/kaikyolf29-hub/-Erethea-Engine/releases/latest";
+	var installer = "erethea-setup-x86_64.exe";
+	var button = document.getElementById("download");
+	var version = document.getElementById("version");
+	var status = document.getElementById("status");
+
+	function megabytes(bytes) {
+		return Math.round(bytes / 1048576) + " MB";
+	}
+
+	// The release's title is "Erethea Engine <label>", like
+	// "Erethea Engine 4.8 beta · 2026-11-28 · 0415c19f9", as the editor shows it.
+	fetch(api, { headers: { Accept: "application/vnd.github+json" } })
+		.then(function (response) {
+			if (!response.ok) {
+				throw new Error("GitHub " + response.status);
+			}
+			return response.json();
+		})
+		.then(function (release) {
+			var label = String(release.name || release.tag_name || "").replace(/^Erethea Engine\s*/, "");
+			if (label) {
+				version.textContent = "Erethea " + label + ", para Windows";
+			}
+			(release.assets || []).forEach(function (asset) {
+				if (asset.name === installer) {
+					button.href = asset.browser_download_url;
+					if (asset.size) {
+						document.getElementById("size").textContent = megabytes(asset.size);
+						version.textContent += " (" + megabytes(asset.size) + ")";
+					}
+				}
+			});
+		})
+		.catch(function () {
+			// The button still downloads the newest version through the
+			// "latest" link; only the version's name is missing.
+			version.textContent = "Não deu para ler o nome da versão mais nova agora. O botão baixa a mais nova mesmo assim.";
+		});
+
+	button.addEventListener("click", function () {
+		status.classList.add("shown");
+		status.scrollIntoView({ behavior: "smooth", block: "nearest" });
+	});
+})();
+</script>
+</body>
+</html>

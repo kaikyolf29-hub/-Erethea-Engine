@@ -61,6 +61,9 @@ if env.editor_build:
         "#editor/translations/property_translations.gen.cpp": Glob("#editor/translations/properties/*"),
         "#editor/translations/doc_translations.gen.cpp": Glob("#doc/translations/*"),
         "#editor/translations/extractable_translations.gen.cpp": Glob("#editor/translations/extractable/*"),
+        # Erethea: Translations of the texts that Erethea adds or renames, kept
+        # apart from Godot's so that merging Godot doesn't conflict with them.
+        "#editor/translations/erethea_translations.gen.cpp": Glob("#erethea/translations/editor/*.po"),
     }
     for target_cpp, sources in translation_targets.items():
         target_h = os.path.splitext(target_cpp)[0] + ".h"

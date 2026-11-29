@@ -36,6 +36,7 @@ TEST_FORCE_LINK(test_erethea_update)
 
 #include "core/io/json.h"
 #include "editor/project_manager/erethea_update.h"
+#include "scene/main/http_request.h"
 
 namespace TestEretheaUpdate {
 
@@ -103,7 +104,7 @@ static Array get_releases() {
 		{"tag_name": "v0.4.0-beta.1", "name": "Erethea Engine 0.4 beta · 2026-11-28 · 0415c19f9", "draft": false, "prerelease": true, "html_url": "https://example.com/v0.4.0-beta.1", "assets": []},
 		{"tag_name": "v0.5.0", "draft": true, "prerelease": false, "html_url": "https://example.com/v0.5.0", "assets": []},
 		{"tag_name": "v0.3.1", "name": "Erethea Engine 0.3.1", "draft": false, "prerelease": false, "html_url": "https://example.com/v0.3.1", "assets": [
-			{"name": "erethea-setup-x86_64.exe", "browser_download_url": "https://example.com/v0.3.1/erethea-setup-x86_64.exe", "digest": "sha256:ABCDEF0123"},
+			{"name": "erethea-setup-x86_64.exe", "browser_download_url": "https://example.com/v0.3.1/erethea-setup-x86_64.exe", "digest": "sha256:ABCDEF0123", "size": 107683840},
 			{"name": "other.zip", "browser_download_url": "https://example.com/v0.3.1/other.zip"}
 		]},
 		{"tag_name": "nightly", "draft": false, "prerelease": true, "html_url": "https://example.com/nightly", "assets": []},
@@ -121,6 +122,7 @@ TEST_CASE("[EretheaUpdate] Newest stable release") {
 	CHECK(release.page_url == "https://example.com/v0.3.1");
 	CHECK(release.installer_url == "https://example.com/v0.3.1/erethea-setup-x86_64.exe");
 	CHECK(release.installer_sha256 == "abcdef0123");
+	CHECK(release.installer_size == 107683840);
 	CHECK(release.label == "0.3.1");
 }
 
@@ -168,6 +170,20 @@ TEST_CASE("[EretheaUpdate] Label of a release with another title") {
 	REQUIRE(EretheaUpdate::find_newer_release(releases, "4.8.0-beta.1", false, false, release));
 	CHECK(release.version == "4.8.0-beta.2");
 	CHECK(release.label == "4.8 beta");
+}
+
+TEST_CASE("[EretheaUpdate] Export templates of a version") {
+	CHECK(EretheaUpdate::get_templates_url("4.8.0-beta.1") == "https://github.com/kaikyolf29-hub/-Erethea-Engine/releases/download/v4.8.0-beta.1/erethea-export-templates.tpz");
+}
+
+TEST_CASE("[EretheaUpdate] Why a request to GitHub failed") {
+	CHECK(EretheaUpdate::get_request_problem(HTTPRequest::RESULT_CANT_CONNECT, 0) == "no internet connection, or GitHub didn't answer.");
+	CHECK(EretheaUpdate::get_request_problem(HTTPRequest::RESULT_CANT_RESOLVE, 0) == "no internet connection, or GitHub didn't answer.");
+	CHECK(EretheaUpdate::get_request_problem(HTTPRequest::RESULT_TIMEOUT, 0) == "GitHub took too long to answer.");
+	CHECK(EretheaUpdate::get_request_problem(HTTPRequest::RESULT_SUCCESS, 404) == "the file is no longer on GitHub.");
+	CHECK(EretheaUpdate::get_request_problem(HTTPRequest::RESULT_SUCCESS, 429).begins_with("GitHub is limiting downloads"));
+	CHECK(EretheaUpdate::get_request_problem(HTTPRequest::RESULT_SUCCESS, 500) == "GitHub answered with code 500.");
+	CHECK(EretheaUpdate::get_request_problem(HTTPRequest::RESULT_DOWNLOAD_FILE_WRITE_ERROR, 0, "C:/Temp") == "couldn't save the file in C:/Temp. Is the disk full?");
 }
 
 TEST_CASE("[EretheaUpdate] No update") {

@@ -41,6 +41,10 @@ python erethea/tools/rebrand.py --check
 O `--check` também roda no CI. Se uma regra parar de bater porque a Godot mudou
 o texto, ajuste a regra em `tools/rebrand.py`, nunca o arquivo de destino à mão.
 
+Rode também `python erethea/tools/translations.py --check` (veja "Textos do
+editor em português"): se a Godot mudou um texto que a Erethea também mexe, ele
+aponta o que traduzir.
+
 Depois de juntar uma versão nova da Godot, troque também `GODOT_BASE_VERSION`
 em `.github/workflows/erethea_reference_scene.yml` pela versão da Godot em que
 a Erethea passou a se basear (veja "Cena de referência").
@@ -1056,6 +1060,36 @@ roda no Linux (com janela no Xvfb) e no Windows. O teste do servidor MCP chama
 python erethea/tests/agent_test/test_agent_test.py bin/erethea.linuxbsd.editor.x86_64 --window
 ```
 
+## Modelos de exportação
+
+Para exportar o jogo (o `.exe` que as pessoas jogam), o editor precisa dos
+modelos de exportação: a engine sem o editor, que recebe o jogo. Os da Godot
+não servem, porque não têm os módulos da Erethea (ray tracing, upscalers,
+terreno, cabelo e o resto). O workflow `🔥 Erethea Release` compila os modelos
+de Windows 64 bits (debug e release, com o console de cada um) do mesmo commit
+do editor, exporta o projeto de teste com eles e roda o jogo exportado, e só
+então publica o release com o `erethea-export-templates.tpz` junto do
+instalador.
+
+No editor, **Editor > Gerenciar Modelos de Exportação** baixa esse arquivo do
+release da versão aberta com um botão ("Instalar Todos os Modelos"), com o
+andamento de cada arquivo, como na Godot (trechos `// Erethea:` em
+`editor/export/export_template_manager.cpp`, endereço em
+`EretheaUpdate::get_templates_url`). A lista só oferece o que o release tem:
+Windows 64 bits e os dados do ICU. Linux, macOS, web e celular ainda não. Uma
+compilação de desenvolvimento não tem release, então diz que os modelos se
+compilam com o SCons (`target=template_debug` e `target=template_release`).
+
+A pasta dos modelos tem o nome da versão da Godot (`4.8.beta`), igual para
+todas as versões da Erethea feitas sobre ela. Por isso o instalador apaga os
+modelos ao instalar ou atualizar: o gerenciador oferece os da versão nova, em
+vez de o jogo sair exportado com a engine antiga.
+
+Em todo PR, o job `🔥 Erethea export` exporta o projeto de teste com o modelo
+que o build de Windows fez e roda o jogo
+(`.github/workflows/erethea_export.yml`, preset em
+`erethea/tests/export/export_presets.cfg`).
+
 ## Validações antes de exportar
 
 Antes de exportar, a Erethea confere o que costuma estragar um jogo feito com
@@ -1901,6 +1935,37 @@ ele para se a rodada não for no `main` ou se a tag já existir. Sem *publish*,
 a rodada à mão (`workflow_dispatch`) só compila e confere, sem publicar, como
 um ensaio.
 
+## Página de download
+
+`erethea/site/index.html` é a página que as pessoas abrem para baixar a
+Erethea: um botão "Baixar e instalar", o que precisa antes (Windows 10 ou 11
+de 64 bits, placa com Vulkan ou Direct3D 12, espaço no disco, sem conta nem
+administrador), o passo a passo que aparece e fica na tela depois do clique, e
+por que o Windows avisa enquanto o instalador não tem assinatura.
+
+O botão aponta para `releases/latest/download/erethea-setup-x86_64.exe`, então
+baixa a versão mais nova mesmo sem JavaScript. Com JavaScript, a página lê o
+release mais novo pela API do GitHub e mostra o nome curto da versão
+("Erethea 4.8 beta · <data> · <código>") e o tamanho do download. Se a API não
+responder, ela diz isso e o botão continua funcionando.
+
+O workflow `🔥 Erethea download page` (`.github/workflows/erethea_site.yml`)
+publica a página no GitHub Pages a cada mudança em `erethea/site/` ou no logo
+que chega ao `main`, junto com o logo e o ícone de `erethea/branding/`. O
+endereço é <https://kaikyolf29-hub.github.io/-Erethea-Engine/>.
+
+Para funcionar, o GitHub Pages precisa ser ligado uma vez, por quem é dono do
+repositório: em *Settings › Pages*, escolha **GitHub Actions** em *Source*.
+Depois, rode o workflow à mão na aba Actions (ou espere a próxima mudança na
+página).
+
+Para ver a página antes de publicar, abra o arquivo no navegador com o logo ao
+lado:
+
+```sh
+mkdir -p /tmp/site && cp erethea/site/index.html erethea/branding/logo_vertical_dark.svg erethea/branding/icon.svg /tmp/site/
+```
+
 ## Atualização automática
 
 O gerenciador de projetos procura versões novas nos releases deste repositório
@@ -1911,6 +1976,17 @@ GitHub informa, instala por cima sem perguntas e abre de novo. Builds de
 desenvolvimento (sem `BUILD_NAME=erethea-<versão>`) não procuram atualizações.
 O instalador deixa o que fez em `%TEMP%\erethea-update.log`, para descobrir por
 que uma atualização falhou.
+
+O aviso diz antes do clique o que vai acontecer (o tamanho do download e que a
+Erethea fecha para instalar, então é para salvar o trabalho). Durante o
+download ele mostra quanto já veio ("Baixando a atualização 4.8 beta · ...:
+45% (48 MiB de 107 MiB)..."). Se algo falha, o motivo fica escrito no canto até
+o próximo clique, em palavras e não em código de erro (sem internet, GitHub
+limitando, disco cheio, arquivo danificado), e o clique tenta de novo o que
+falhou. Se o Windows não abre o instalador baixado (o Controle Inteligente de
+Aplicativos e antivírus bloqueiam programas sem assinatura digital), o arquivo
+fica onde está, a dica diz onde, e o clique abre a pasta dele para rodá-lo à
+mão. Os motivos vêm de `EretheaUpdate::get_request_problem`.
 
 Quem está numa versão estável e quer também as versões com traço (como
 `4.9.0-beta.1`) liga, nas Configurações do Editor, a opção
@@ -1959,6 +2035,31 @@ Para ligar:
 Os passos só rodam com a variável `ARTIFACT_SIGNING_ENDPOINT` preenchida. Para
 desligar de novo, apague essa variável.
 
+## Textos do editor em português
+
+A Godot traduz o editor pelo Weblate dela, em
+`editor/translations/editor/<idioma>.po`, e o editor abre no idioma do sistema.
+Os textos que a Erethea acrescenta (painel de IA, terreno, verificações,
+atualização) ou que a marca troca ("About Erethea...") não estão lá, e
+apareciam em inglês. As traduções deles ficam em
+`erethea/translations/editor/pt_BR.po`, que o editor carrega junto com o da
+Godot (trechos `// Erethea:` em `editor/SCsub` e
+`editor/translations/editor_translation.cpp`). Separado assim, juntar a Godot
+não dá conflito com as traduções da Erethea.
+
+Um texto é da Erethea quando o código do editor o tem num `TTR()`, `TTRC()`,
+`RTR()` ou parecido e o código da Godot (o branch `upstream`) não tem. O
+script confere isso e o CI roda a conferência em todo PR:
+
+```sh
+python erethea/tools/translations.py --check    # falha se faltar tradução
+python erethea/tools/translations.py --update   # acrescenta os textos novos, vazios, e tira os que saíram
+```
+
+Depois do `--update`, traduza as linhas com `msgstr ""` no `pt_BR.po`. Os
+nomes das seções das Configurações do Editor (`Erethea > Assistant`) ficam
+como aparecem lá, em inglês.
+
 ## O que a marca troca e o que não troca
 
 Troca: nome da engine, nome curto (pasta de dados `%APPDATA%\Erethea`, nome do
@@ -1991,17 +2092,30 @@ Onde ele aparece:
 | Instalador (canto das páginas e última página) | `branding/installer_*.bmp` |
 | `README.md` | `branding/logo_vertical.svg` e `branding/logo_vertical_dark.svg` |
 
-Nos ícones pequenos (até 64 px) os anéis e os pontos virariam borrão: no lugar
-deles vai um anel só, mais grosso, e o "E" fica um pouco maior.
+O emblema é desenhado pela geometria (medida no `emblem.png`), com um desenho
+para cada tamanho, em vez de um só encolhido (pedido do Kaiky em 28/11: o
+ícone ficava fraco na área de trabalho, as linhas finas creme sumiam no
+escuro):
 
-Para mudar o logo, troque os PNGs de `branding/source/` (mesmo tamanho e
-posição) e rode:
+| Tamanho | Desenho |
+| --- | --- |
+| 128 px ou mais (ícone grande, splash, instalador, README) | O selo inteiro, com o anel de fora, os pontos e o anel de dentro mais grossos que na arte |
+| 40 a 127 px (ícone médio, "Sobre", projetos novos) | Um anel grosso no lugar dos anéis e pontos, e o "E" maior, com a espada mais grossa |
+| Até 39 px (barra de título, barra de tarefas, menu) | O "E" mais grosso, com as bordas retas da espada no grid de pixels; até 24 px sem as pontas da lua nem o pomo |
+
+O `.ico` tem 16, 20, 24, 32, 40, 48, 64, 96, 128 e 256 px, e o Windows escolhe
+o desenho de cada lugar. No Windows, a janela do editor e do gerenciador de
+projetos usa o ícone do executável (`main/main.cpp`), não mais o `app_icon.png`
+de 128 px encolhido; o teste da barra de título confere que o ícone pequeno da
+janela é o desenho de 16 px do executável.
+
+Para mudar o logo, mude a geometria em `tools/make_branding.py` (ou o
+`branding/source/logo.png`, para o letreiro) e rode:
 
 ```sh
-sudo apt install potrace          # ou: brew install potrace / choco install potrace
 pip install pillow numpy
 npm install playwright && npx playwright install chromium
-python erethea/tools/make_branding.py
+python erethea/tools/make_branding.py      # --retrace se o letreiro mudou (precisa do potrace)
 prek run svgo --files erethea/branding/*.svg
 python erethea/tools/rebrand.py
 ```

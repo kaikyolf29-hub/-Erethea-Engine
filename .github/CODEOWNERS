@@ -531,6 +531,7 @@
 /erethea/**/*.py                              @kaikyolf29-hub @godotengine/buildsystem
 /erethea/tests/                               @kaikyolf29-hub @godotengine/tests
 /erethea/tests/**/*.py                        @kaikyolf29-hub @godotengine/buildsystem @godotengine/tests
+/erethea/translations/                        @kaikyolf29-hub @godotengine/editor @godotengine/i18n
 /tests/erethea/                               @kaikyolf29-hub @godotengine/tests
 /modules/erethea_quality/                     @kaikyolf29-hub @godotengine/rendering
 /modules/erethea_quality/**/*.py              @kaikyolf29-hub @godotengine/buildsystem

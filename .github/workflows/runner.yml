@@ -40,7 +40,8 @@ jobs:
 
   # Erethea: branding check, Windows installer and smoke test, window test,
   # upscaler tests, reference scene against stock Godot, editor MCP server,
-  # checks before export, scenes built from game.project.json.
+  # games exported with the Windows template, checks before export, scenes
+  # built from game.project.json.
 
   erethea-branding:
     name: 🔥 Erethea branding
@@ -52,6 +53,11 @@ jobs:
 
       - name: Check that the rebrand script is fully applied
         run: python3 erethea/tools/rebrand.py --check
+
+      - name: Check that Erethea's editor texts are translated
+        run: |
+          git fetch --depth=1 origin upstream:refs/remotes/origin/upstream
+          python3 erethea/tools/translations.py --check
 
   erethea-installer:
     name: 🔥 Erethea installer
@@ -92,6 +98,11 @@ jobs:
     name: 🔥 Erethea agent test
     needs: [linux-build, windows-build]
     uses: ./.github/workflows/erethea_agent_test.yml
+
+  erethea-export:
+    name: 🔥 Erethea export
+    needs: windows-build
+    uses: ./.github/workflows/erethea_export.yml
 
   erethea-export-checks:
     name: 🔥 Erethea export checks

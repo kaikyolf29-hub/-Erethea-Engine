@@ -51,12 +51,15 @@ public:
 	static constexpr const char *RELEASES_URL = "https://api.github.com/repos/kaikyolf29-hub/-Erethea-Engine/releases?per_page=30";
 	static constexpr const char *RELEASES_PAGE_URL = "https://github.com/kaikyolf29-hub/-Erethea-Engine/releases";
 	static constexpr const char *INSTALLER_ASSET = "erethea-setup-x86_64.exe";
+	// Export templates built with Erethea's modules, in each release.
+	static constexpr const char *TEMPLATES_ASSET = "erethea-export-templates.tpz";
 
 	struct Release {
 		String version;
 		String page_url;
 		String installer_url;
 		String installer_sha256; // Empty when GitHub didn't give it.
+		int64_t installer_size = 0; // In bytes, 0 when GitHub didn't give it.
 		String label; // What people see, like "4.8 beta · 2026-11-28 · 0415c19f9".
 		bool prerelease = false;
 	};
@@ -96,5 +99,12 @@ public:
 	// so that an update can be installed over it.
 	static bool can_install_update();
 	static String get_installer_download_path(const String &p_version);
+	// Where the export templates of a version are: its GitHub release. The
+	// export template manager downloads them from there.
+	static String get_templates_url(const String &p_version);
 	static Error launch_installer(const String &p_path);
+
+	// Why a request to GitHub failed, in words for people, from the result
+	// of an HTTPRequest (HTTPRequest::Result) and the response code.
+	static String get_request_problem(int p_result, int p_response_code, const String &p_download_folder = String());
 };

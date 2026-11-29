@@ -213,8 +213,14 @@ void EngineUpdateLabel::_set_status(UpdateStatus p_status) {
 		case UpdateStatus::UPDATE_AVAILABLE: {
 			set_disabled(false);
 			set_accessibility_live(AccessibilityServerEnums::AccessibilityLiveMode::LIVE_POLITE);
-			// Erethea: The update can be installed from here.
-			set_tooltip_text(_erethea_can_install_update() ? TTR("Click to download and install the update.") : TTR("Click to open download page."));
+			// Erethea: The update can be installed from here. Say what the
+			// click does before it happens.
+			if (_erethea_can_install_update()) {
+				const String size = erethea_release.installer_size > 0 ? String::humanize_size(erethea_release.installer_size) : String("~100 MiB");
+				set_tooltip_text(vformat(TTR("Click to download the update (%s) and install it. Erethea closes to install it and opens again at the end, so save your work first."), size));
+			} else {
+				set_tooltip_text(TTR("Click to open download page."));
+			}
 		} break;
 
 		default: {
@@ -225,6 +231,11 @@ void EngineUpdateLabel::_set_status(UpdateStatus p_status) {
 void EngineUpdateLabel::_update_message() {
 	if (message_argument.get_type() == Variant::NIL) {
 		set_text(TTR(current_message));
+	} else if (message_argument.get_type() == Variant::ARRAY) {
+		// Erethea: A message with several arguments, like the download's progress.
+		bool error = false;
+		const Array arguments = message_argument;
+		set_text(TTR(current_message).sprintf(arguments, &error));
 	} else {
 		set_text(vformat(TTR(current_message), message_argument));
 	}
@@ -294,6 +305,11 @@ void EngineUpdateLabel::_notification(int p_what) {
 			}
 		} break;
 
+		case NOTIFICATION_INTERNAL_PROCESS: {
+			// Erethea: The download's progress.
+			_erethea_update_progress();
+		} break;
+
 		case NOTIFICATION_READY: {
 			if (_can_check_updates()) {
 				_check_update();
@@ -315,7 +331,18 @@ void EngineUpdateLabel::pressed() {
 		} break;
 
 		case UpdateStatus::ERROR: {
-			_check_update();
+			// Erethea: Try again what failed.
+			switch (erethea_retry) {
+				case EretheaRetry::DOWNLOAD: {
+					_erethea_install_update();
+				} break;
+				case EretheaRetry::SHOW_INSTALLER: {
+					OS::get_singleton()->shell_show_in_file_manager(erethea_installer_path, true);
+				} break;
+				default: {
+					_check_update();
+				}
+			}
 		} break;
 
 		case UpdateStatus::UPDATE_AVAILABLE: {
@@ -352,22 +379,14 @@ bool EngineUpdateLabel::_erethea_can_install_update() const {
 }
 
 void EngineUpdateLabel::_erethea_releases_received(int p_result, int p_response_code, const PackedStringArray &p_headers, const PackedByteArray &p_body) {
-	if (p_result != OK) {
-		_set_status(UpdateStatus::ERROR);
-		_set_message(TTRC("Failed to check for updates. Error: %d."), theme_cache.error_color, p_result);
-		return;
-	}
-
-	if (p_response_code != 200) {
-		_set_status(UpdateStatus::ERROR);
-		_set_message(TTRC("Failed to check for updates. Response code: %d."), theme_cache.error_color, p_response_code);
+	if (p_result != HTTPRequest::RESULT_SUCCESS || p_response_code != 200) {
+		_erethea_show_problem(TTRC("Couldn't look for updates: %s"), EretheaUpdate::get_request_problem(p_result, p_response_code), String(), EretheaRetry::CHECK);
 		return;
 	}
 
 	const Variant releases = JSON::parse_string(String::utf8((const char *)p_body.ptr(), p_body.size()));
 	if (releases.get_type() != Variant::ARRAY) {
-		_set_status(UpdateStatus::ERROR);
-		_set_message(TTRC("Received JSON data is not a valid version array."), theme_cache.error_color);
+		_erethea_show_problem(TTRC("Couldn't look for updates: %s"), TTR("GitHub's answer can't be read."), String(), EretheaRetry::CHECK);
 		return;
 	}
 
@@ -400,35 +419,61 @@ void EngineUpdateLabel::_erethea_install_update() {
 
 	status = UpdateStatus::BUSY;
 	set_disabled(true);
-	set_tooltip_text("");
+	set_tooltip_text(TTR("Erethea closes to install the update when the download ends."));
 	_set_message(TTRC("Downloading update %s..."), theme_cache.default_color, erethea_release.label);
 
 	erethea_download->set_download_file(EretheaUpdate::get_installer_download_path(erethea_release.version));
 	const Error err = erethea_download->request(erethea_release.installer_url);
 	if (err != OK) {
-		_erethea_download_failed(TTRC("Failed to download the update. Error: %d."), err);
+		_erethea_download_failed(vformat(TTR("error %d."), err));
+		return;
+	}
+	set_process_internal(true);
+}
+
+void EngineUpdateLabel::_erethea_update_progress() {
+	if (status != UpdateStatus::BUSY || erethea_download->get_http_client_status() != HTTPClient::STATUS_BODY) {
+		return;
+	}
+	const int64_t downloaded = erethea_download->get_downloaded_bytes();
+	int64_t total = erethea_download->get_body_size();
+	if (total <= 0) {
+		total = erethea_release.installer_size;
+	}
+	if (total > 0) {
+		const int percent = CLAMP(int(downloaded * 100 / total), 0, 100);
+		_set_message(TTRC("Downloading update %s: %d%% (%s of %s)..."), theme_cache.default_color,
+				varray(erethea_release.label, percent, String::humanize_size(downloaded), String::humanize_size(total)));
+	} else {
+		_set_message(TTRC("Downloading update %s: %s..."), theme_cache.default_color,
+				varray(erethea_release.label, String::humanize_size(downloaded)));
 	}
 }
 
 void EngineUpdateLabel::_erethea_download_completed(int p_result, int p_response_code, const PackedStringArray &p_headers, const PackedByteArray &p_body) {
-	if (p_result != OK) {
-		_erethea_download_failed(TTRC("Failed to download the update. Error: %d."), p_result);
-		return;
-	}
-	if (p_response_code != 200) {
-		_erethea_download_failed(TTRC("Failed to download the update. Response code: %d."), p_response_code);
+	set_process_internal(false);
+	if (p_result != HTTPRequest::RESULT_SUCCESS || p_response_code != 200) {
+		_erethea_download_failed(EretheaUpdate::get_request_problem(p_result, p_response_code, erethea_download->get_download_file().get_base_dir()));
 		return;
 	}
 
 	const String path = erethea_download->get_download_file();
 	if (!erethea_release.installer_sha256.is_empty() && FileAccess::get_sha256(path) != erethea_release.installer_sha256) {
-		_erethea_download_failed(TTRC("The downloaded update is damaged."));
+		_erethea_download_failed(TTR("the file arrived damaged (it isn't the same as the one on GitHub)."));
 		return;
 	}
 
+	_set_message(TTRC("Opening the installer of update %s..."), theme_cache.default_color, erethea_release.label);
 	const Error err = EretheaUpdate::launch_installer(path);
 	if (err != OK) {
-		_erethea_download_failed(TTRC("Failed to start the update installer. Error: %d."), err);
+		// Windows didn't run it, usually Smart App Control or an antivirus
+		// stopping a program without a digital signature. The file stays
+		// where it is, so that it can be run by hand.
+		erethea_installer_path = path;
+		set_disabled(false);
+		_erethea_show_problem(TTRC("Windows didn't open the installer of update %s."), erethea_release.label,
+				vformat(TTR("Smart App Control or an antivirus may block programs without a digital signature. The installer is in %s.\nClick to open its folder and run it yourself."), path),
+				EretheaRetry::SHOW_INSTALLER);
 		return;
 	}
 
@@ -436,12 +481,25 @@ void EngineUpdateLabel::_erethea_download_completed(int p_result, int p_response
 	get_tree()->quit();
 }
 
-void EngineUpdateLabel::_erethea_download_failed(const String &p_message, const Variant &p_message_argument) {
+void EngineUpdateLabel::_erethea_download_failed(const String &p_problem) {
+	set_process_internal(false);
 	const String path = erethea_download->get_download_file();
 	if (!path.is_empty() && FileAccess::exists(path)) {
 		DirAccess::remove_absolute(path);
 	}
 	set_disabled(false);
+	_erethea_show_problem(TTRC("Couldn't download the update: %s"), p_problem, String(), EretheaRetry::DOWNLOAD);
+}
+
+void EngineUpdateLabel::_erethea_show_problem(const String &p_message, const Variant &p_message_argument, const String &p_details, EretheaRetry p_retry) {
+	// The problem stays in the corner, in words, until the click that tries
+	// again.
+	erethea_retry = p_retry;
 	_set_status(UpdateStatus::ERROR);
 	_set_message(p_message, theme_cache.error_color, p_message_argument);
+	if (!p_details.is_empty()) {
+		set_tooltip_text(p_details);
+	} else {
+		set_tooltip_text(TTR("Click to try again."));
+	}
 }

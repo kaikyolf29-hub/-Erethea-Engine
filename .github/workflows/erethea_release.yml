@@ -20,9 +20,11 @@ on:
         default: false
         type: boolean
 
-# Builds the Windows editor and installer of a version, checks them, and
-# publishes a GitHub release with the installer. The editor finds the release
-# there and offers to update itself (see editor/project_manager/erethea_update.h).
+# Builds the Windows editor, installer and export templates of a version,
+# checks them (a game exported with the templates must run), and publishes a
+# GitHub release with the installer and the templates. The editor finds the
+# release there and offers to update itself, and its export template manager
+# downloads the templates from it (see editor/project_manager/erethea_update.h).
 #
 # To release, push a tag "v<version>" on main, for example "v4.8.0-beta.2", or
 # run this workflow by hand on main with "publish" checked, which creates the
@@ -46,15 +48,17 @@ env:
   SCONS_CACHE_MSVC_CONFIG: true
 
 jobs:
-  release:
-    runs-on: windows-latest
-    name: Windows editor and installer
-    timeout-minutes: 240
+  version:
+    runs-on: ubuntu-24.04
+    name: Version
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      label: ${{ steps.version.outputs.label }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          submodules: recursive
 
       - name: Read the version
         id: version
@@ -101,6 +105,17 @@ jobs:
           "label=$label" >> $env:GITHUB_OUTPUT
           Write-Output "Erethea $version ($label)"
 
+  release:
+    needs: version
+    runs-on: windows-latest
+    name: Windows editor and installer
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
       - name: Setup Python and SCons
         uses: ./.github/actions/godot-deps
 
@@ -120,7 +135,7 @@ jobs:
         shell: sh
         env:
           # The editor reads its version from the build name.
-          BUILD_NAME: erethea-${{ steps.version.outputs.version }}
+          BUILD_NAME: erethea-${{ needs.version.outputs.version }}
         run: |
           scons platform=windows target=editor production=yes lto=none debug_symbols=no d3d12=yes angle=yes accesskit=yes
           ls -l bin/
@@ -131,7 +146,7 @@ jobs:
           $exe = "bin/erethea.windows.editor.x86_64.console.exe"
           $version = & $exe --version
           Write-Output "Version: $version"
-          if (-not ($version -match [regex]::Escape("erethea-${{ steps.version.outputs.version }}"))) {
+          if (-not ($version -match [regex]::Escape("erethea-${{ needs.version.outputs.version }}"))) {
             throw "The editor doesn't report the version being released."
           }
 
@@ -176,7 +191,7 @@ jobs:
       - name: Build installer
         shell: pwsh
         env:
-          RELEASE_LABEL: ${{ steps.version.outputs.label }}
+          RELEASE_LABEL: ${{ needs.version.outputs.label }}
         run: |
           Copy-Item bin/erethea.windows.editor.x86_64.exe erethea/installer/erethea.exe
           python erethea/tools/fetch_amd_fsr.py erethea/installer
@@ -184,7 +199,7 @@ jobs:
           python erethea/tools/fetch_xess.py erethea/installer
           if ($LASTEXITCODE -ne 0) { throw "Couldn't download Intel's XeSS runtime" }
           Copy-Item bin/erethea.windows.editor.x86_64.console.exe erethea/installer/erethea.console.exe
-          & $env:ISCC "/DMyAppVersion=${{ steps.version.outputs.version }}" "/DMyAppDisplayVersion=$env:RELEASE_LABEL" erethea/installer/erethea.iss
+          & $env:ISCC "/DMyAppVersion=${{ needs.version.outputs.version }}" "/DMyAppDisplayVersion=$env:RELEASE_LABEL" erethea/installer/erethea.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
       - name: Sign the installer
@@ -232,7 +247,7 @@ jobs:
             -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/NORESTART", "/DIR=`"$dir`""
           if ($p.ExitCode -ne 0) { throw "Installer failed with exit code $($p.ExitCode)" }
           $version = & "$dir/erethea.console.exe" --version
-          if (-not ($version -match [regex]::Escape("erethea-${{ steps.version.outputs.version }}"))) {
+          if (-not ($version -match [regex]::Escape("erethea-${{ needs.version.outputs.version }}"))) {
             throw "The installed editor doesn't report the version being released: $version"
           }
           Write-Output "Installed $version"
@@ -240,27 +255,189 @@ jobs:
       - name: Upload installer
         uses: actions/upload-artifact@v7
         with:
-          name: erethea-${{ steps.version.outputs.version }}-setup-windows
+          name: erethea-${{ needs.version.outputs.version }}-setup-windows
           path: erethea/installer/erethea-setup-x86_64.exe
           retention-days: 30
 
+  templates:
+    needs: version
+    runs-on: windows-latest
+    name: Windows export templates
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Setup Python and SCons
+        uses: ./.github/actions/godot-deps
+
+      - name: Download Direct3D 12 SDK components
+        shell: sh
+        run: python ./misc/scripts/install_d3d12_sdk_windows.py
+
+      - name: Download pre-built ANGLE
+        shell: sh
+        run: python ./misc/scripts/install_angle.py
+
+      - name: Download pre-built AccessKit
+        shell: sh
+        run: python ./misc/scripts/install_accesskit.py
+
+      - name: Compilation
+        shell: sh
+        env:
+          # Exported games report the same build name as the editor.
+          BUILD_NAME: erethea-${{ needs.version.outputs.version }}
+        run: |
+          scons platform=windows target=template_release production=yes lto=none debug_symbols=no d3d12=yes angle=yes accesskit=yes
+          scons platform=windows target=template_debug production=yes lto=none debug_symbols=no d3d12=yes angle=yes accesskit=yes
+          ls -l bin/
+
+      - name: Sign the templates
+        if: vars.ARTIFACT_SIGNING_ENDPOINT != ''
+        uses: azure/artifact-signing-action@v2
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files: |
+            ${{ github.workspace }}\bin\erethea.windows.template_release.x86_64.exe
+            ${{ github.workspace }}\bin\erethea.windows.template_release.x86_64.console.exe
+            ${{ github.workspace }}\bin\erethea.windows.template_debug.x86_64.exe
+            ${{ github.workspace }}\bin\erethea.windows.template_debug.x86_64.console.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: Erethea Engine
+          description-url: https://github.com/kaikyolf29-hub/-Erethea-Engine
+
+      - name: Package the templates
+        shell: pwsh
+        run: |
+          # The layout of Godot's .tpz files, which the export template manager
+          # reads: a "templates" folder with version.txt and the files under the
+          # names the Windows export looks for.
+          $config = python -c "import version; print(f'{version.major}.{version.minor}' + (f'.{version.patch}' if version.patch else '') + f'.{version.status}' + (f'.{version.module_config}' if version.module_config else ''))"
+          New-Item -ItemType Directory -Force templates | Out-Null
+          Set-Content -NoNewline -Path templates/version.txt -Value $config
+          $files = @{
+            "erethea.windows.template_release.x86_64.exe" = "windows_release_x86_64.exe";
+            "erethea.windows.template_release.x86_64.console.exe" = "windows_release_x86_64_console.exe";
+            "erethea.windows.template_debug.x86_64.exe" = "windows_debug_x86_64.exe";
+            "erethea.windows.template_debug.x86_64.console.exe" = "windows_debug_x86_64_console.exe"
+          }
+          foreach ($file in $files.GetEnumerator()) {
+            Copy-Item "bin/$($file.Key)" "templates/$($file.Value)"
+          }
+          Copy-Item thirdparty/icu4c/icudt_godot.dat templates/icudt_godot.dat
+          Compress-Archive -Path templates -DestinationPath erethea-export-templates.zip
+          Move-Item erethea-export-templates.zip erethea-export-templates.tpz
+          Get-ChildItem templates, erethea-export-templates.tpz | Format-Table Name, Length
+          Write-Output "Templates for $config"
+
+      - name: Upload templates
+        uses: actions/upload-artifact@v7
+        with:
+          name: erethea-${{ needs.version.outputs.version }}-export-templates
+          path: erethea-export-templates.tpz
+          retention-days: 30
+
+  export:
+    needs: [version, release, templates]
+    runs-on: windows-latest
+    name: Export a game with the templates
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the installer
+        uses: actions/download-artifact@v7
+        with:
+          name: erethea-${{ needs.version.outputs.version }}-setup-windows
+
+      - name: Download the templates
+        uses: actions/download-artifact@v7
+        with:
+          name: erethea-${{ needs.version.outputs.version }}-export-templates
+
+      - name: Install the editor and the templates
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "Erethea"
+          $p = Start-Process -Wait -PassThru ./erethea-setup-x86_64.exe `
+            -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/NORESTART", "/DIR=`"$dir`""
+          if ($p.ExitCode -ne 0) { throw "Installer failed with exit code $($p.ExitCode)" }
+          "ERETHEA=$dir/erethea.console.exe" >> $env:GITHUB_ENV
+
+          # Where the export template manager puts them.
+          Expand-Archive erethea-export-templates.tpz -DestinationPath tpz
+          $config = Get-Content tpz/templates/version.txt
+          $templates = Join-Path $env:APPDATA "Erethea/export_templates/$config"
+          New-Item -ItemType Directory -Force $templates | Out-Null
+          Copy-Item tpz/templates/* $templates
+          Get-ChildItem $templates | Format-Table Name, Length
+
+      - name: Export and run the game
+        shell: pwsh
+        run: |
+          $project = "erethea/tests/smoke_project"
+          Copy-Item erethea/tests/export/export_presets.cfg $project/
+          & $env:ERETHEA --headless --import --path $project 2>&1 | Out-Host
+          New-Item -ItemType Directory -Force game | Out-Null
+          foreach ($mode in @("release", "debug")) {
+            $exe = Join-Path $PWD "game/smoke_$mode.exe"
+            & $env:ERETHEA --headless --path $project "--export-$mode" "Windows Desktop" $exe 2>&1 | Tee-Object -FilePath "export_$mode.log"
+            if (-not (Test-Path $exe)) { throw "The $mode export made no game." }
+            # The console wrapper shows what the game prints.
+            $console = [IO.Path]::ChangeExtension($exe, ".console.exe")
+            & $console --headless 2>&1 | Tee-Object -FilePath "run_$mode.log"
+            if (-not (Select-String -Path "run_$mode.log" -Pattern "ERETHEA_SMOKE_OK" -Quiet)) {
+              throw "The game exported in $mode didn't run its main scene."
+            }
+            Write-Output "The $mode export runs."
+          }
+
+  publish:
+    needs: [version, release, templates, export]
+    if: github.ref_type == 'tag' || inputs.publish
+    runs-on: ubuntu-24.04
+    name: Publish the release
+    timeout-minutes: 15
+    steps:
+      - name: Download the installer
+        uses: actions/download-artifact@v7
+        with:
+          name: erethea-${{ needs.version.outputs.version }}-setup-windows
+
+      - name: Download the templates
+        uses: actions/download-artifact@v7
+        with:
+          name: erethea-${{ needs.version.outputs.version }}-export-templates
+
       - name: Publish the release
-        if: github.ref_type == 'tag' || inputs.publish
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_LABEL: ${{ steps.version.outputs.label }}
+          RELEASE_LABEL: ${{ needs.version.outputs.label }}
         run: |
-          $version = "${{ steps.version.outputs.version }}"
+          $version = "${{ needs.version.outputs.version }}"
           # The editor shows the title's label in its update notice (EretheaUpdate::Release::label).
-          $arguments = @("release", "create", "v$version", "erethea/installer/erethea-setup-x86_64.exe",
-            "--title", "Erethea Engine $env:RELEASE_LABEL", "--generate-notes")
+          # The export template manager downloads erethea-export-templates.tpz
+          # (EretheaUpdate::get_templates_url()).
+          $arguments = @("release", "create", "v$version", "erethea-setup-x86_64.exe", "erethea-export-templates.tpz",
+            "--repo", $env:GITHUB_REPOSITORY, "--title", "Erethea Engine $env:RELEASE_LABEL", "--generate-notes")
           if ($env:GITHUB_REF_TYPE -eq "tag") {
             $arguments += "--verify-tag"
           } else {
             # A manual run on main: the tag is created on the commit that was built.
             $arguments += @("--target", $env:GITHUB_SHA)
           }
-          if ("${{ steps.version.outputs.prerelease }}" -eq "true") { $arguments += "--prerelease" }
+          if ("${{ needs.version.outputs.prerelease }}" -eq "true") { $arguments += "--prerelease" }
           & gh @arguments
           if ($LASTEXITCODE -ne 0) { throw "gh release create failed with exit code $LASTEXITCODE" }
