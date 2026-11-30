@@ -2,7 +2,8 @@
 """Generate the Erethea Engine branding assets (SVG, PNG, ICO and BMP).
 
 The logo is Erethea's mascot: a red pixel-art creature with its arms up and
-two white eyes (Kaiky's art, in `erethea/branding/source/mascot.png`). Like
+two white eyes (Kaiky's art, in `erethea/branding/source/mascot.png`), wearing
+a gold crown that is Erethea's own. Like
 Godot's robot head, it is both the app icon and the default icon of new
 projects, on a dark rounded tile, and the full logo puts it over the
 ERETHEA / ENGINE lettering, drawn in a matching pixel font.
@@ -35,9 +36,13 @@ ROOT = Path(__file__).resolve().parents[2]
 BRANDING = ROOT / "erethea" / "branding"
 RASTERIZE_JS = Path(__file__).resolve().parent / "rasterize.mjs"
 
-# The mascot, one character per pixel of the art: "#" body, "o" eye.
+# The mascot, one character per pixel: Kaiky's creature (the rows from the
+# arms down are the art, pixel for pixel) with a crown of its own on top, so it
+# is Erethea's and not the art's original app's. The colors are in MASCOT_COLORS.
 MASCOT = [
-    "#...........#",
+    "....Y.Y.Y....",
+    "....YYYYY....",
+    "#...YgYgY...#",
     "##...###...##",
     ".###########.",
     "..#########..",
@@ -52,11 +57,15 @@ MASCOT_HEIGHT = len(MASCOT)
 # Brand colors. The red and the eyes come from the art.
 RED = "#ff3a4e"
 EYE = "#fff4f0"
+GOLD = "#ffc93c"
+GEM = "#4fd1ff"
 TILE = "#17151c"  # The icon's rounded tile, close to the art's dark background.
 TILE_EDGE = "#332d38"  # A lighter edge, so the tile shows on dark desktops too.
 CREAM = "#f4ede4"  # Lettering on dark backgrounds.
 INK = "#17151c"  # Lettering on light backgrounds.
 TEXT = "#e0e0e0"  # Lettering inside the editor: its light theme turns this color dark gray.
+
+MASCOT_COLORS = {"#": RED, "o": EYE, "Y": GOLD, "g": GEM}
 
 # The lettering's pixel font: 7 pixels tall, with strokes two pixels wide.
 FONT = {
@@ -117,9 +126,8 @@ def grid_path(rows: list[str], x: float, y: float, cell: float, chars: str) -> s
 
 def mascot(x: float, y: float, cell: float) -> str:
     """The mascot with its top left corner at (x, y), `cell` pixels per pixel of the art."""
-    return (
-        f'<path fill="{RED}" d="{grid_path(MASCOT, x, y, cell, "#o")}"/>'
-        f'<path fill="{EYE}" d="{grid_path(MASCOT, x, y, cell, "o")}"/>'
+    return "".join(
+        f'<path fill="{color}" d="{grid_path(MASCOT, x, y, cell, char)}"/>' for char, color in MASCOT_COLORS.items()
     )
 
 
@@ -139,7 +147,7 @@ def lettering(text: str, x: float, y: float, cell: float, color: str, spacing: i
 
 def icon_cell(size: int) -> int:
     """Screen pixels per mascot pixel in a `size` pixel icon."""
-    return max(1, int(size * ICON_FILL / MASCOT_WIDTH))
+    return max(1, int(size * ICON_FILL / max(MASCOT_WIDTH, MASCOT_HEIGHT)))
 
 
 def icon(size: int, x: float = 0, y: float = 0) -> str:
@@ -218,7 +226,7 @@ def build_svgs() -> dict[str, str]:
 
     # 16x16 icon for the editor's "About" menu entry: the mascot alone, as
     # menu icons have no tile.
-    files["editor_icon_16.svg"] = svg(16, 16, mascot(1, 4, 1))
+    files["editor_icon_16.svg"] = svg(16, 16, mascot((16 - MASCOT_WIDTH) // 2, (16 - MASCOT_HEIGHT) // 2, 1))
 
     # Thumbnail of a project.godot file in the project manager's import dialog
     # (replaces editor/icons/GodotFile.svg): Godot's page outline, with the
@@ -226,26 +234,31 @@ def build_svgs() -> dict[str, str]:
     files["project_file.svg"] = svg(
         64,
         64,
-        mascot(19, 30, 2) + '<path fill="#fff" fill-opacity=".6" d="M14 5a4 4 0 0 0-4 4v46a4 4 0 0 0 4 4h36a4 4 0 0 0 '
+        mascot(32 - MASCOT_WIDTH, 33 - MASCOT_HEIGHT, 2)
+        + '<path fill="#fff" fill-opacity=".6" d="M14 5a4 4 0 0 0-4 4v46a4 4 0 0 0 4 4h36a4 4 0 0 0 '
         "4-4V22a1 1 0 0 0-.285-.707l-16-16A1 1 0 0 0 37 5zm0 2h22v12a4 4 0 0 0 4 4h12v32a2 2 0 0 1-2 2H14a2 2 0 0 "
         '1-2-2V9a2 2 0 0 1 2-2z"/>',
     )
 
     # Logo for the About dialog and credits (replaces editor/icons/Logo.svg):
-    # the mascot beside the lettering, as tall as both lines of it.
-    word_x = 4 + MASCOT_WIDTH * 6 + 14
+    # the mascot beside the lettering, about as tall as both lines of it.
+    cell = 56 // MASCOT_HEIGHT
+    word_x = 4 + MASCOT_WIDTH * cell + 14
     files["logo.svg"] = svg(
         round(word_x + text_width(WORD, 4) + 4),
         64,
-        mascot(4, 8, 6)
+        mascot(4, (64 - MASCOT_HEIGHT * cell) // 2, cell)
         + lettering(WORD, word_x, 8, 4, TEXT)
         + lettering(SUBTITLE, word_x, 42, 2, RED, SUBTITLE_SPACING),
     )
 
     # Project manager title bar logo (replaces editor/icons/TitleBarLogo.svg).
-    word_x = 2 + MASCOT_WIDTH * 2 + 6
+    cell = max(1, 22 // MASCOT_HEIGHT)
+    word_x = 2 + MASCOT_WIDTH * cell + 6
     files["title_bar_logo.svg"] = svg(
-        round(word_x + text_width(WORD, 2) + 2), 24, mascot(2, 4, 2) + lettering(WORD, word_x, 5, 2, TEXT)
+        round(word_x + text_width(WORD, 2) + 2),
+        24,
+        mascot(2, (24 - MASCOT_HEIGHT * cell) // 2, cell) + lettering(WORD, word_x, 5, 2, TEXT),
     )
 
     # Boot splash, on the engine's dark gray: the logo for dark backgrounds,

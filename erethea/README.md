@@ -2075,7 +2075,9 @@ da Godot também ficam como estão.
 
 O logo é o mascote da Erethea: um bichinho vermelho em pixel art, de braços
 para cima e dois olhos brancos, desenhado pelo Kaiky (o print original está em
-`branding/source/mascot.png`). Como a cabeça de robô da Godot, ele é ao mesmo
+`branding/source/mascot.png`), com uma coroa dourada de pedras azuis que é só
+da Erethea (o bichinho do print é o de outro app do Kaiky, e a coroa dá a
+identidade própria, escolhida por ele em 30/11). Como a cabeça de robô da Godot, ele é ao mesmo
 tempo o ícone do programa e o ícone padrão de todo projeto novo, num quadrado
 escuro de cantos arredondados. No logo completo ele fica em cima do letreiro
 ERETHEA / ENGINE, escrito numa fonte pixel que combina com ele. Ele substituiu
