@@ -116,6 +116,7 @@ ASSETS: list[tuple[str, str]] = [
     ("title_bar_logo.svg", "editor/icons/TitleBarLogo.svg"),
     ("editor_icon_16.svg", "editor/icons/Godot.svg"),
     ("icon.svg", "editor/icons/DefaultProjectIcon.svg"),
+    ("project_file.svg", "editor/icons/GodotFile.svg"),
 ]
 
 
