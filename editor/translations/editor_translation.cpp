@@ -36,6 +36,7 @@
 #include "core/string/translation_server.h"
 #include "editor/translations/doc_translations.gen.h"
 #include "editor/translations/editor_translations.gen.h"
+#include "editor/translations/erethea_translations.gen.h"
 #include "editor/translations/extractable_translations.gen.h"
 #include "editor/translations/property_translations.gen.h"
 
@@ -82,6 +83,8 @@ void load_editor_translations(const String &p_locale) {
 	domain->clear();
 	_load(domain, p_locale, _editor_translations, (const uint8_t *)_editor_translation_compressed, _editor_decomp_size, _editor_comp_size);
 	_load(domain, p_locale, _extractable_translations, (const uint8_t *)_extractable_translation_compressed, _extractable_decomp_size, _extractable_comp_size);
+	// Erethea: The texts that Erethea adds or renames, see erethea/tools/translations.py.
+	_load(domain, p_locale, _erethea_translations, (const uint8_t *)_erethea_translation_compressed, _erethea_decomp_size, _erethea_comp_size);
 
 	domain = TranslationServer::get_singleton()->get_property_domain();
 	domain->clear();

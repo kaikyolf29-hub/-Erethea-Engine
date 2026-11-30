@@ -1,0 +1,7 @@
+# Build outputs of the installer.
+*.exe
+# Upscaler runtimes, downloaded by erethea/tools/fetch_amd_fsr.py and
+# erethea/tools/fetch_xess.py.
+*.dll
+AMD_FSR_LICENSE.txt
+XESS_LICENSE.txt

@@ -523,3 +523,83 @@
 
 /thirdparty/                                  @godotengine/buildsystem
 /thirdparty/jolt_physics/                     @godotengine/buildsystem @godotengine/jolt-physics
+
+# Erethea Engine
+
+/drivers/vulkan/erethea_vulkan_requirements.*  @kaikyolf29-hub @godotengine/rendering
+/erethea/                                     @kaikyolf29-hub
+/erethea/**/*.py                              @kaikyolf29-hub @godotengine/buildsystem
+/erethea/tests/                               @kaikyolf29-hub @godotengine/tests
+/erethea/tests/**/*.py                        @kaikyolf29-hub @godotengine/buildsystem @godotengine/tests
+/erethea/translations/                        @kaikyolf29-hub @godotengine/editor @godotengine/i18n
+/tests/erethea/                               @kaikyolf29-hub @godotengine/tests
+/modules/erethea_quality/                     @kaikyolf29-hub @godotengine/rendering
+/modules/erethea_quality/**/*.py              @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_quality/**/SCsub             @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_quality/doc_classes/         @kaikyolf29-hub @godotengine/documentation
+/modules/erethea_quality/tests/               @kaikyolf29-hub @godotengine/tests
+/modules/erethea_post/                        @kaikyolf29-hub @godotengine/rendering
+/modules/erethea_post/**/*.py                 @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_post/**/SCsub                @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_post/doc_classes/            @kaikyolf29-hub @godotengine/documentation
+/modules/erethea_post/editor/                 @kaikyolf29-hub @godotengine/editor @godotengine/asset-pipeline
+/modules/erethea_post/tests/                  @kaikyolf29-hub @godotengine/tests
+/modules/erethea_raytracing/                  @kaikyolf29-hub @godotengine/rendering
+/modules/erethea_raytracing/**/*.py           @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_raytracing/**/SCsub          @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_raytracing/doc_classes/      @kaikyolf29-hub @godotengine/documentation
+/modules/erethea_raytracing/tests/            @kaikyolf29-hub @godotengine/tests
+/modules/erethea_streaming/                   @kaikyolf29-hub @godotengine/rendering @godotengine/asset-pipeline
+/modules/erethea_streaming/**/*.py            @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_streaming/**/SCsub           @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_streaming/tests/             @kaikyolf29-hub @godotengine/tests
+/modules/erethea_upscale/                     @kaikyolf29-hub @godotengine/rendering
+/modules/erethea_upscale/**/*.py              @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_upscale/**/SCsub             @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_upscale/editor/              @kaikyolf29-hub @godotengine/editor
+/modules/erethea_upscale/tests/               @kaikyolf29-hub @godotengine/tests
+/modules/erethea_agent_test/                  @kaikyolf29-hub @godotengine/core @godotengine/input
+/modules/erethea_agent_test/**/*.py           @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_agent_test/**/SCsub          @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_agent_test/tests/            @kaikyolf29-hub @godotengine/tests
+/modules/erethea_mcp/                         @kaikyolf29-hub @godotengine/editor @godotengine/network
+/modules/erethea_mcp/**/*.py                  @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_mcp/**/SCsub                 @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_mcp/tests/                   @kaikyolf29-hub @godotengine/tests
+/modules/erethea_materials/                    @kaikyolf29-hub @godotengine/rendering
+/modules/erethea_materials/**/*.py            @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_materials/**/SCsub           @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_materials/doc_classes/       @kaikyolf29-hub @godotengine/documentation
+/modules/erethea_materials/tests/             @kaikyolf29-hub @godotengine/tests
+/modules/erethea_export_checks/               @kaikyolf29-hub @godotengine/editor
+/modules/erethea_export_checks/**/*.py        @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_export_checks/**/SCsub       @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_export_checks/tests/         @kaikyolf29-hub @godotengine/tests
+/modules/erethea_fornalha/                     @kaikyolf29-hub @godotengine/editor @godotengine/asset-pipeline
+/modules/erethea_fornalha/**/*.py              @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_fornalha/**/SCsub             @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_fornalha/tests/               @kaikyolf29-hub @godotengine/tests
+/modules/erethea_assistant/                    @kaikyolf29-hub @godotengine/editor @godotengine/network
+/modules/erethea_assistant/**/*.py             @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_assistant/**/SCsub            @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_assistant/tests/              @kaikyolf29-hub @godotengine/tests
+/modules/erethea_dense_geometry/               @kaikyolf29-hub @godotengine/asset-pipeline @godotengine/rendering
+/modules/erethea_dense_geometry/**/*.py        @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_dense_geometry/**/SCsub       @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_dense_geometry/editor/        @kaikyolf29-hub @godotengine/editor @godotengine/asset-pipeline
+/modules/erethea_dense_geometry/tests/         @kaikyolf29-hub @godotengine/tests
+/modules/erethea_terrain/                      @kaikyolf29-hub @godotengine/rendering
+/modules/erethea_terrain/**/*.py               @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_terrain/**/SCsub              @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_terrain/doc_classes/          @kaikyolf29-hub @godotengine/documentation
+/modules/erethea_terrain/editor/                @kaikyolf29-hub @godotengine/editor
+/modules/erethea_terrain/tests/                @kaikyolf29-hub @godotengine/tests
+/modules/erethea_preview/                      @kaikyolf29-hub @godotengine/rendering @godotengine/editor
+/modules/erethea_preview/**/*.py               @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_preview/**/SCsub              @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_preview/doc_classes/          @kaikyolf29-hub @godotengine/documentation
+/modules/erethea_preview/tests/                @kaikyolf29-hub @godotengine/tests
+/modules/erethea_gltf/                         @kaikyolf29-hub @godotengine/asset-pipeline
+/modules/erethea_gltf/**/*.py                  @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_gltf/**/SCsub                 @kaikyolf29-hub @godotengine/buildsystem
+/modules/erethea_gltf/tests/                   @kaikyolf29-hub @godotengine/tests

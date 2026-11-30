@@ -76,12 +76,20 @@ skip = [
 	"editor/project_converter_3_to_4.cpp",
 	"platform/android/java/lib/src/main/java/com/*",
 	"platform/web/package-lock.json",
+	# Erethea: documentation written in Portuguese.
+	"CLAUDE.md",
+	"HANDOFF.md",
+	"README.md",
+	"erethea/README.md",
+	"erethea/site/index.html",
 ]
 ignore-words-list = [
 	"breaked",
 	"cancelled",
 	"checkin",
 	"colour",
+	# Erethea: field names of the Fornalha files (game.project.json, ai/recibos.jsonl).
+	"comercial",
 	"curvelinear",
 	"doubleclick",
 	"expct",
@@ -94,6 +102,9 @@ ignore-words-list = [
 	"masia",
 	"mis",
 	"nd",
+	# Erethea: field names of the Fornalha files.
+	"nome",
+	"nomes",
 	"numer",
 	"optin",
 	"ot",
@@ -106,4 +117,14 @@ ignore-words-list = [
 	"textin",
 	"thirdparty",
 	"vai",
+	"comando",
+	"eles",
+	"erro",
+	# Erethea: field name of what the Fornalha's montar.gd prints (FORNALHA_MONTAR).
+	"erros",
+	"foto",
+	"instale",
+	"longe",
+	"mede",
+	"ser",
 ]

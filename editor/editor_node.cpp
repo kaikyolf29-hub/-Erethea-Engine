@@ -88,6 +88,7 @@
 #include "editor/gui/editor_quick_open_dialog.h"
 #include "editor/gui/editor_title_bar.h"
 #include "editor/gui/editor_toaster.h"
+#include "editor/gui/editor_window_buttons.h"
 #include "editor/gui/progress_dialog.h"
 #include "editor/gui/window_wrapper.h"
 #include "editor/import/3d/editor_import_collada.h"
@@ -8530,6 +8531,32 @@ HashMap<String, Variant> EditorNode::get_initial_settings() {
 	settings["physics/3d/physics_engine"] = PhysicsServer3DManager::JOLT_PHYSICS_NAME;
 	settings["rendering/rendering_device/driver.windows"] = "d3d12";
 	settings["rendering/lights_and_shadows/multi_bounce_occlusion/enabled"] = true;
+	// Erethea: And Erethea's own.
+	for (const KeyValue<String, Variant> &erethea_setting : erethea_get_initial_settings()) {
+		settings[erethea_setting.key] = erethea_setting.value;
+	}
+	return settings;
+}
+
+// Erethea: Settings that new Erethea projects start with. Projects made by the
+// Fornalha get them too, once, when they first open in the editor
+// (modules/erethea_fornalha). Godot projects keep Godot's defaults.
+HashMap<String, Variant> EditorNode::erethea_get_initial_settings() {
+	HashMap<String, Variant> settings;
+	// The quality preset chosen from the graphics card (EretheaQuality::PRESET_AUTOMATIC).
+	settings["rendering/erethea/quality_preset"] = 4;
+	// The temporal upscaler (EretheaUpscaler::MODE_AUTOMATIC): DLSS on NVIDIA,
+	// XeSS on Intel, AMD FSR on the others.
+	settings["rendering/erethea/temporal_upscaler"] = 4;
+	// Stream the mipmaps of the textures used in 3D (modules/erethea_streaming).
+	// 2D and UI textures load as in Godot.
+	settings["rendering/textures/streaming/enabled"] = true;
+	settings["rendering/erethea/stream_3d_textures"] = true;
+	// Skin light doesn't bleed between surfaces at different depths.
+	settings["rendering/erethea/subsurface_scattering/follow_surface"] = 0.03;
+	// glTF material extensions that Godot skips: the coat, anisotropy and sheen
+	// of Blender's Principled BSDF (modules/erethea_gltf).
+	settings["rendering/erethea/gltf/import_material_extensions"] = true;
 	return settings;
 }
 
@@ -9227,7 +9254,7 @@ EditorNode::EditorNode() {
 	ED_SHORTCUT_AND_COMMAND("editor/report_a_bug", TTRC("Report a Bug"));
 	ED_SHORTCUT_AND_COMMAND("editor/suggest_a_feature", TTRC("Suggest a Feature"));
 	ED_SHORTCUT_AND_COMMAND("editor/send_docs_feedback", TTRC("Send Docs Feedback"));
-	ED_SHORTCUT_AND_COMMAND("editor/about", TTRC("About Godot..."));
+	ED_SHORTCUT_AND_COMMAND("editor/about", TTRC("About Erethea..."));
 	ED_SHORTCUT_AND_COMMAND("editor/support_development", TTRC("Support Godot Development"));
 
 	// Use the Ctrl modifier so F2 can be used to rename nodes in the scene tree dock.
@@ -9342,6 +9369,10 @@ EditorNode::EditorNode() {
 		right_menu_spacer = memnew(Control);
 		right_menu_spacer->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
 		title_bar->add_child(right_menu_spacer);
+#ifdef WINDOWS_ENABLED
+		// Erethea: Windows doesn't draw the caption buttons over an extended title bar.
+		title_bar->add_child(memnew(EditorWindowButtons));
+#endif
 	}
 
 	const String current_renderer_ps = String(GLOBAL_GET("rendering/renderer/rendering_method")).to_lower();
@@ -9544,7 +9575,7 @@ EditorNode::EditorNode() {
 
 	disk_changed = memnew(ConfirmationDialog);
 	{
-		disk_changed->set_title(TTR("Files have been modified outside Godot"));
+		disk_changed->set_title(TTR("Files have been modified outside Erethea"));
 
 		VBoxContainer *vbc = memnew(VBoxContainer);
 		disk_changed->add_child(vbc);

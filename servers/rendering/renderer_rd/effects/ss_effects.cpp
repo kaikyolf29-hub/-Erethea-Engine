@@ -372,6 +372,7 @@ SSEffects::SSEffects() {
 	sss_quality = RSE::SubSurfaceScatteringQuality(int(GLOBAL_GET("rendering/environment/subsurface_scattering/subsurface_scattering_quality")));
 	sss_scale = GLOBAL_GET("rendering/environment/subsurface_scattering/subsurface_scattering_scale");
 	sss_depth_scale = GLOBAL_GET("rendering/environment/subsurface_scattering/subsurface_scattering_depth_scale");
+	sss_follow_surface = GLOBAL_GET("rendering/erethea/subsurface_scattering/follow_surface"); // Erethea
 
 	{
 		Vector<String> sss_modes;
@@ -1648,6 +1649,30 @@ void SSEffects::screen_space_reflection(Ref<RenderSceneBuffersRD> p_render_buffe
 	RID ssr_shader = ssr.ssr_shader.version_get_shader(ssr.ssr_shader_version, 0);
 
 	for (uint32_t v = 0; v < view_count; v++) {
+		// Erethea: A module can trace the rays itself, see erethea_trace_reflections.
+		if (erethea_trace_reflections != nullptr) {
+			RID erethea_last_frame = p_render_buffers->get_texture_slice(RB_SCOPE_SSLF, RB_LAST_FRAME, v, 0);
+			if (ssr_half_size && RD::get_singleton()->texture_size(erethea_last_frame) != p_ssr_buffers.size) {
+				erethea_last_frame = p_render_buffers->get_texture_slice(RB_SCOPE_SSLF, RB_LAST_FRAME, v, 1);
+			}
+			EretheaReflectionTrace trace;
+			trace.render_buffers = p_render_buffers.ptr();
+			trace.view = v;
+			trace.size = p_ssr_buffers.size;
+			trace.mipmaps = p_ssr_buffers.mipmaps;
+			trace.last_frame = erethea_last_frame;
+			trace.hiz = p_render_buffers->get_texture_slice(RB_SCOPE_SSR, RB_HIZ, v, 0, 1, p_ssr_buffers.mipmaps);
+			trace.normal_roughness = ssr_half_size ? p_render_buffers->get_texture_slice(RB_SCOPE_SSR, RB_NORMAL_ROUGHNESS, v, 0) : p_normal_roughness_slices[v];
+			trace.output_color = p_render_buffers->get_texture_slice(RB_SCOPE_SSR, RB_SSR, v, 0);
+			trace.output_mip_level = p_render_buffers->get_texture_slice(RB_SCOPE_SSR, RB_MIP_LEVEL, v, 0);
+			trace.scene_data = ssr.ubo;
+			trace.depth_tolerance = p_tolerance;
+			trace.orthogonal = p_projections[v].is_orthogonal();
+			if (erethea_trace_reflections(trace)) {
+				continue;
+			}
+		}
+
 		RD::ComputeListID compute_list = RD::get_singleton()->compute_list_begin();
 
 		RD::get_singleton()->compute_list_bind_compute_pipeline(compute_list, ssr.ssr_pipeline.get_rid());
@@ -1925,6 +1950,7 @@ void SSEffects::sub_surface_scattering(Ref<RenderSceneBuffersRD> p_render_buffer
 		sss.push_constant.vertical = false;
 		sss.push_constant.scale = sss_scale;
 		sss.push_constant.depth_scale = sss_depth_scale;
+		sss.push_constant.follow_surface = sss_follow_surface; // Erethea
 
 		RID shader = sss.shader.version_get_shader(sss.shader_version, sss_quality - 1);
 		RD::get_singleton()->compute_list_bind_compute_pipeline(compute_list, sss.pipelines[sss_quality - 1].get_rid());

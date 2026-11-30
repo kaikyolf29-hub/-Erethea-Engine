@@ -1,0 +1,52 @@
+name: 🔥 Erethea download page
+on:
+  push:
+    branches: [main]
+    paths:
+      - erethea/site/**
+      - erethea/branding/**
+      - .github/workflows/erethea_site.yml
+  workflow_dispatch:
+
+# Publishes erethea/site (the download page, with one button that downloads
+# the newest installer) on GitHub Pages, with the logos from erethea/branding.
+# GitHub Pages must be turned on once in the repository's settings, with
+# "GitHub Actions" as the source (Settings > Pages); see "Página de download"
+# in erethea/README.md.
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: erethea-site
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    name: Publish the download page
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Assemble the page
+        run: |
+          mkdir -p site
+          cp erethea/site/index.html site/
+          cp erethea/branding/logo_vertical_dark.svg site/
+          cp erethea/branding/icon.svg site/
+
+      - name: Upload the page
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+      - name: Publish the page
+        id: deployment
+        uses: actions/deploy-pages@v4

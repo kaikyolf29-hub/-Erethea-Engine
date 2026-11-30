@@ -198,6 +198,11 @@ Comment: AMD FidelityFX Super Resolution
 Copyright: 2021, Advanced Micro Devices, Inc.
 License: Expat
 
+Files: thirdparty/amd-fsr-api/*
+Comment: AMD FSR SDK API headers
+Copyright: 2026, Advanced Micro Devices, Inc.
+License: Expat
+
 Files: thirdparty/amd-fsr2/*
 Comment: AMD FidelityFX Super Resolution 2
 Copyright: 2022-2023, Advanced Micro Devices, Inc.
@@ -603,6 +608,11 @@ Comment: SPIRV-Reflect
 Copyright: 2017-2022, Google Inc.
 License: Apache-2.0
 
+Files: thirdparty/streamline/*
+Comment: NVIDIA Streamline SDK headers
+Copyright: 2022-2024, NVIDIA Corporation
+License: Expat
+
 Files: thirdparty/swappy-frame-pacing/*
 Comment: Swappy
 Copyright: 2019, The Android Open Source Project
@@ -683,6 +693,11 @@ Comment: xatlas
 Copyright: 2018-2020, Jonathan Young
  2013, Thekla, Inc
  2006, NVIDIA Corporation, Ignacio Castano
+License: Expat
+
+Files: thirdparty/xess/*
+Comment: Intel XeSS SDK headers
+Copyright: 2026, Intel Corporation
 License: Expat
 
 Files: thirdparty/zlib/*

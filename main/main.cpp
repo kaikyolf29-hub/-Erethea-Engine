@@ -211,6 +211,8 @@ static bool single_window = false;
 static bool editor = false;
 static bool project_manager = false;
 static bool cmdline_tool = false;
+// Erethea: --erethea-preview=<file> shows a glTF asset without a project, see modules/erethea_preview.
+static bool erethea_preview = false;
 static String locale;
 static String log_file;
 static bool show_help = false;
@@ -2045,6 +2047,11 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
 
 		} else if (arg == "--" || arg == "++") {
 			adding_user_args = true;
+		} else if (arg.begins_with("--erethea-preview=")) {
+			// Erethea: The preview needs no project, so it is not the project manager either.
+			erethea_preview = true;
+			cmdline_tool = true;
+			main_args.push_back(arg);
 		} else {
 			main_args.push_back(arg);
 		}
@@ -2733,6 +2740,12 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
 		if (bool(GLOBAL_GET("display/window/size/extend_to_title"))) {
 			window_flags |= DisplayServerEnums::WINDOW_FLAG_EXTEND_TO_TITLE_BIT;
 		}
+#ifdef WINDOWS_ENABLED
+		// Erethea: Modern title bar for games, see platform/windows/display_server_windows_title_bar.cpp.
+		if (bool(GLOBAL_GET("display/window/erethea/modern_title_bar"))) {
+			window_flags |= DisplayServerEnums::WINDOW_FLAG_EXTEND_TO_TITLE_BIT;
+		}
+#endif
 		if (bool(GLOBAL_GET("display/window/size/no_focus"))) {
 			window_flags |= DisplayServerEnums::WINDOW_FLAG_NO_FOCUS_BIT;
 		}
@@ -4406,6 +4419,10 @@ int Main::start() {
 	if (editor) {
 		main_loop = memnew(SceneTree);
 	}
+	if (erethea_preview && main_loop_type.is_empty()) {
+		// Erethea: The loop of the preview builds its own scene.
+		main_loop_type = "EretheaPreviewLoop";
+	}
 	if (main_loop_type.is_empty()) {
 		main_loop_type = GLOBAL_GET("application/run/main_loop_type");
 	}
@@ -4878,7 +4895,15 @@ int Main::start() {
 #endif
 	}
 
-	if (DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_ICON) && !has_icon && OS::get_singleton()->get_bundle_icon_path().is_empty()) {
+	// Erethea: On Windows, the editor and the project manager keep the icon of
+	// their executable, which has a drawing made for each size (16 px in the
+	// title bar, 24 to 48 px in the taskbar). The app icon is a single 128 px
+	// image that Windows shrinks into a blur.
+	bool keep_executable_icon = false;
+#ifdef WINDOWS_ENABLED
+	keep_executable_icon = editor || project_manager;
+#endif
+	if (DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_ICON) && !has_icon && !keep_executable_icon && OS::get_singleton()->get_bundle_icon_path().is_empty()) {
 		Ref<Image> icon = memnew(Image(app_icon_png, sizeof(app_icon_png)));
 		DisplayServer::get_singleton()->set_icon(icon);
 	}

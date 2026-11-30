@@ -849,6 +849,42 @@ bool EditorFileSystem::_scan_import_support(const Vector<String> &reimports) {
 	return false;
 }
 
+// Erethea: Another program may still be writing a file that a scan finds, such
+// as Fornalha or Blender saving a model, and importing it then reads half a
+// file ("glTF: Couldn't load image index", "ERR_FILE_CORRUPT"). A file changed
+// in the last seconds is left for a scan a moment later, but not for more than
+// ERETHEA_MAX_SETTLE_WAITS scans in a row, for files that never stop changing.
+static constexpr int64_t ERETHEA_SETTLE_SECONDS = 2;
+static constexpr int ERETHEA_MAX_SETTLE_WAITS = 30;
+static int erethea_settle_waits = 0;
+
+static bool _erethea_is_time_settling(uint64_t p_modified_time) {
+	// A time in the future comes from another clock (a network drive), not
+	// from a file being written now.
+	const int64_t age = int64_t(OS::get_singleton()->get_unix_time()) - int64_t(p_modified_time);
+	return age >= 0 && age < ERETHEA_SETTLE_SECONDS;
+}
+
+static bool _erethea_is_file_settling(const String &p_path) {
+	return _erethea_is_time_settling(FileAccess::get_modified_time(p_path));
+}
+
+// Erethea: Folder times count whole seconds, so a file added to a folder in
+// the same second as a scan of it leaves the folder's time as the scan saw it,
+// and the next scans skip the folder: the file is never found, even when
+// asked for again (rescan_files of the MCP server). A folder changed in the
+// last seconds is looked at again by the next scan, a moment later. Not in the
+// first scan, as for files.
+static bool erethea_folders_settling = false;
+
+static uint64_t _erethea_folder_time_to_keep(uint64_t p_modified_time, bool p_first_scan) {
+	if (!p_first_scan && erethea_settle_waits < ERETHEA_MAX_SETTLE_WAITS && _erethea_is_time_settling(p_modified_time)) {
+		erethea_folders_settling = true;
+		return 0; // So that the next scan lists the folder again.
+	}
+	return p_modified_time;
+}
+
 bool EditorFileSystem::_update_scan_actions() {
 	if (updating_scan_actions) {
 		return false;
@@ -865,6 +901,7 @@ bool EditorFileSystem::_update_scan_actions() {
 
 	Vector<String> reimports;
 	Vector<String> reloads;
+	bool files_settling = false; // Erethea: See _erethea_is_file_settling().
 
 	EditorProgress *ep = nullptr;
 	if (scan_actions.size() > 1) {
@@ -989,6 +1026,14 @@ bool EditorFileSystem::_update_scan_actions() {
 				String full_path = ia.dir->get_file_path(idx);
 
 				bool need_reimport = _test_for_reimport(full_path, ia.dir->files[idx]->import_md5);
+				// Erethea: See _erethea_is_file_settling(). Not in the first scan,
+				// which command line imports rely on.
+				if (need_reimport && !first_scan && erethea_settle_waits < ERETHEA_MAX_SETTLE_WAITS && _erethea_is_file_settling(full_path)) {
+					// So that the next scan tests it again.
+					ia.dir->files[idx]->modified_time = 0;
+					files_settling = true;
+					break;
+				}
 				if (need_reimport) {
 					// Must reimport.
 					reimports.push_back(full_path);
@@ -1041,6 +1086,15 @@ bool EditorFileSystem::_update_scan_actions() {
 			//do not import
 			return true;
 		}
+	}
+
+	// Erethea: See _erethea_is_file_settling() and erethea_folders_settling.
+	if (files_settling || erethea_folders_settling) {
+		erethea_folders_settling = false;
+		erethea_settle_waits++;
+		SceneTree::get_singleton()->create_timer(1.0)->connect("timeout", callable_mp(this, &EditorFileSystem::scan_changes));
+	} else {
+		erethea_settle_waits = 0;
 	}
 
 	if (!reimports.is_empty()) {
@@ -1224,7 +1278,8 @@ int EditorFileSystem::_scan_new_dir(ScannedDirectory *p_dir, Ref<DirAccess> &da)
 }
 
 void EditorFileSystem::_process_file_system(const ScannedDirectory *p_scan_dir, EditorFileSystemDirectory *p_dir, ScanProgress &p_progress, HashSet<String> *r_processed_files) {
-	p_dir->modified_time = FileAccess::get_modified_time(p_scan_dir->full_path);
+	// Erethea: See erethea_folders_settling. Also for a folder just added.
+	p_dir->modified_time = _erethea_folder_time_to_keep(FileAccess::get_modified_time(p_scan_dir->full_path), first_scan);
 
 	for (ScannedDirectory *scan_sub_dir : p_scan_dir->subdirs) {
 		EditorFileSystemDirectory *sub_dir = memnew(EditorFileSystemDirectory);
@@ -1435,7 +1490,7 @@ void EditorFileSystem::_scan_fs_changes(EditorFileSystemDirectory *p_dir, ScanPr
 
 	if (current_mtime != p_dir->modified_time || using_fat32_or_exfat) {
 		updated_dir = true;
-		p_dir->modified_time = current_mtime;
+		p_dir->modified_time = _erethea_folder_time_to_keep(current_mtime, first_scan); // Erethea: See erethea_folders_settling.
 		//ooooops, dir changed, see what's going on
 
 		//first mark everything as verified

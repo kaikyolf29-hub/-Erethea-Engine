@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "editor/project_manager/erethea_update.h"
 #include "scene/gui/link_button.h"
 
 class HTTPRequest;
@@ -93,6 +94,27 @@ private:
 
 	VersionType _get_version_type(const String &p_string, int *r_index = nullptr) const;
 	String _extract_sub_string(const String &p_line) const;
+
+	// Erethea: Updates from the releases of the Erethea repository, see erethea_update.h.
+	// What a click on an error does.
+	enum class EretheaRetry {
+		CHECK,
+		DOWNLOAD,
+		SHOW_INSTALLER,
+	};
+
+	HTTPRequest *erethea_download = nullptr;
+	EretheaUpdate::Release erethea_release;
+	EretheaRetry erethea_retry = EretheaRetry::CHECK;
+	String erethea_installer_path; // Kept when Windows didn't open it.
+
+	bool _erethea_can_install_update() const;
+	void _erethea_releases_received(int p_result, int p_response_code, const PackedStringArray &p_headers, const PackedByteArray &p_body);
+	void _erethea_install_update();
+	void _erethea_update_progress();
+	void _erethea_download_completed(int p_result, int p_response_code, const PackedStringArray &p_headers, const PackedByteArray &p_body);
+	void _erethea_download_failed(const String &p_problem);
+	void _erethea_show_problem(const String &p_message, const Variant &p_message_argument, const String &p_details, EretheaRetry p_retry);
 
 protected:
 	void _notification(int p_what);

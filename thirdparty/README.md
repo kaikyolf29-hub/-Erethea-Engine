@@ -29,6 +29,28 @@ Files extracted from upstream source:
 - `license.txt`
 
 
+## amd-fsr-api
+
+- Upstream: https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK
+- Version: 2.4.0 (7539ae8b6568ad29ed78a753404351daf3b5cca7, 2026)
+- License: MIT
+
+Files extracted from upstream source (used by the Erethea `erethea_upscale`
+module, which loads AMD's signed runtime DLLs at run time):
+
+- `Kits/FidelityFX/api/include/ffx_api.h` as `api/include/ffx_api.h`
+- `Kits/FidelityFX/api/include/ffx_api_types.h` as `api/include/ffx_api_types.h`
+- `Kits/FidelityFX/api/include/dx12/ffx_api_dx12.h` as `api/include/dx12/ffx_api_dx12.h`
+- `Kits/FidelityFX/api/include/vk/ffx_api_vk.h` as `api/include/vk/ffx_api_vk.h`
+- `Kits/FidelityFX/upscalers/include/ffx_upscale.h` as `upscalers/include/ffx_upscale.h`
+- `LICENSE.txt` taken from the license header of these files
+
+Patches:
+
+- `0001-mingw-getdesc.patch` (Erethea, MinGW's DirectX headers return
+  `ID3D12Resource::GetDesc()` through a pointer)
+
+
 ## amd-fsr2
 
 - Upstream: https://github.com/GPUOpen-Effects/FidelityFX-FSR2
@@ -1147,6 +1169,30 @@ Patches:
 - `0003-findnode-id-lookup-table.patch` ([GH-121835](https://github.com/godotengine/godot/pull/121835))
 
 
+## streamline
+
+- Upstream: https://github.com/NVIDIA-RTX/Streamline
+- Version: 2.14.16 (tag v2.14.16)
+- License: MIT (headers only)
+
+Files extracted from upstream source (used by the Erethea `erethea_upscale`
+module, which loads NVIDIA's `sl.interposer.dll` at run time; the DLLs are
+under the NVIDIA RTX SDKs License and aren't in the repository or in Erethea's
+builds):
+
+- `include/sl.h`
+- `include/sl_appidentity.h`
+- `include/sl_consts.h`
+- `include/sl_core_api.h`
+- `include/sl_core_types.h`
+- `include/sl_device_wrappers.h`
+- `include/sl_dlss.h`
+- `include/sl_result.h`
+- `include/sl_struct.h`
+- `include/sl_version.h`
+- `license.txt`
+
+
 ## swappy-frame-pacing
 
 - Upstream: https://android.googlesource.com/platform/frameworks/opt/gamesdk/ via https://github.com/godotengine/godot-swappy
@@ -1384,6 +1430,22 @@ Files extracted from upstream source:
 
 - `source/xatlas/xatlas.{cpp,h}`
 - `LICENSE`
+
+
+## xess
+
+- Upstream: https://github.com/intel/xess
+- Version: XeSS 3 SDK, XeSS-SR 2.0.2 (de0fb9c1c510661c571164e1418ceca8101dab69, 2026)
+- License: MIT (headers only)
+
+Files extracted from upstream source (used by the Erethea `erethea_upscale`
+module, which loads Intel's `libxess.dll` at run time; the DLL itself is under
+the Intel Simplified Software License and isn't in the repository):
+
+- `inc/xess/xess.h`
+- `inc/xess/xess_d3d12.h`
+- `inc/xess/xess_vk.h`
+- `LICENSE.txt` taken from the license header of these files
 
 
 ## zlib

@@ -31,6 +31,7 @@
 #include "render_forward_clustered.h"
 
 #include "core/config/project_settings.h"
+#include "servers/rendering/renderer_rd/effects/temporal_upscaler.h" // Erethea
 #include "servers/rendering/renderer_rd/environment/fog.h"
 #include "servers/rendering/renderer_rd/framebuffer_cache_rd.h"
 #include "servers/rendering/renderer_rd/storage_rd/light_storage.h"
@@ -43,6 +44,10 @@
 #include "servers/rendering/storage/ltc_lut.gen.h"
 
 #include "modules/modules_enabled.gen.h"
+
+// Erethea: The ray traced shadow mask that modules/erethea_raytracing leaves in the render buffers.
+#define ERETHEA_RT_SCOPE SNAME("erethea_rt")
+#define ERETHEA_RT_SHADOW_MASK SNAME("shadow_mask")
 
 #ifdef MODULE_TEXTURE_STREAMING_ENABLED
 #include "modules/texture_streaming/texture_streaming.h"
@@ -718,6 +723,11 @@ uint32_t RenderForwardClustered::_setup_environment(const RenderDataRD *p_render
 	}
 
 	float luminance_multiplier = rd.is_valid() ? rd->get_luminance_multiplier() : 1.0;
+
+	// Erethea: The first directional light uses the shadow mask while an effect
+	// fills it before the opaque pass, by ray tracing or in screen space
+	// (modules/erethea_raytracing).
+	p_render_data->scene_data->erethea_rt_shadows = rd.is_valid() && p_render_data->reflection_probe.is_null() && p_render_data->scene_data->view_count == 1 && (erethea_is_ray_tracing_requested() || erethea_is_shadow_mask_requested()) && rd->has_texture(ERETHEA_RT_SCOPE, ERETHEA_RT_SHADOW_MASK);
 
 	p_render_data->scene_data->update_ubo(scene_state.uniform_buffers[uniform_buffer_index], get_debug_draw_mode(), env, reflection_probe_instance, p_render_data->camera_attributes, p_pancake_shadows, p_screen_size, p_viewport_size, p_default_bg_color, luminance_multiplier, p_opaque_render_buffers, p_apply_alpha_multiplier);
 
@@ -2562,7 +2572,11 @@ void RenderForwardClustered::_render_scene(RenderDataRD *p_render_data, const Co
 		_process_compositor_effects(RSE::COMPOSITOR_EFFECT_CALLBACK_TYPE_POST_TRANSPARENT, p_render_data);
 	}
 
-	if (rb_data.is_valid() && (using_upscaling || using_taa)) {
+	// Erethea: A module can replace FSR 2.2 with another temporal upscaler.
+	RendererRD::TemporalUpscaler *temporal_upscaler = RendererRD::TemporalUpscaler::get_singleton();
+	bool upscaled_by_module = rb_data.is_valid() && scale_type == SCALE_FSR2 && temporal_upscaler && temporal_upscaler->upscale(rb, p_render_data, time_step);
+
+	if (rb_data.is_valid() && (using_upscaling || using_taa) && !upscaled_by_module) {
 		if (scale_type == SCALE_FSR2) {
 			rb_data->ensure_fsr2(fsr2_effect);
 
@@ -3879,6 +3893,15 @@ RID RenderForwardClustered::_setup_render_pass_uniform_set(RenderListType p_rend
 		u.append_id(texture);
 		uniforms.push_back(u);
 	}
+	{
+		// Erethea: The ray traced shadow mask of the first directional light, see modules/erethea_raytracing.
+		RD::Uniform u;
+		u.binding = 39;
+		u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
+		RID mask = (rb_data.is_valid() && rb->has_texture(ERETHEA_RT_SCOPE, ERETHEA_RT_SHADOW_MASK)) ? rb->get_texture(ERETHEA_RT_SCOPE, ERETHEA_RT_SHADOW_MASK) : RID();
+		u.append_id(mask.is_valid() ? mask : texture_storage->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_WHITE));
+		uniforms.push_back(u);
+	}
 #ifdef MODULE_TEXTURE_STREAMING_ENABLED
 	{
 		RD::Uniform u;
@@ -4096,6 +4119,14 @@ RID RenderForwardClustered::_setup_sdfgi_render_pass_uniform_set(RID p_albedo_te
 		u.uniform_type = RD::UNIFORM_TYPE_IMAGE;
 		u.binding = 27;
 		u.append_id(p_geom_facing_texture);
+		uniforms.push_back(u);
+	}
+	{
+		// Erethea: Same layout as the render pass, see modules/erethea_raytracing.
+		RD::Uniform u;
+		u.binding = 39;
+		u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
+		u.append_id(RendererRD::TextureStorage::get_singleton()->texture_rd_get_default(RendererRD::TextureStorage::DEFAULT_RD_TEXTURE_WHITE));
 		uniforms.push_back(u);
 	}
 	{

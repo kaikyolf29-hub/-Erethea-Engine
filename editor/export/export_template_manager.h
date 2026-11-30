@@ -224,6 +224,9 @@ class ExportTemplateManager : public AcceptDialog {
 	EditorFileDialog *tpz_selection_dialog = nullptr;
 
 	void _request_mirrors();
+	// Erethea: Templates from Erethea's releases, see erethea_update.h.
+	bool _erethea_request_mirrors();
+	static bool _erethea_offers_template(TemplateID p_id);
 	void _mirrors_request_completed(int p_result, int p_response_code, const PackedStringArray &p_headers, const PackedByteArray &p_body);
 	void _set_empty_mirror_list();
 	String _get_current_mirror_url() const;

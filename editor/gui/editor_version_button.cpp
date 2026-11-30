@@ -33,6 +33,7 @@
 #include "core/os/time.h"
 #include "core/version.h"
 #include "editor/gui/editor_toaster.h"
+#include "editor/project_manager/erethea_update.h"
 #include "servers/display/display_server.h"
 
 String _get_version_string(EditorVersionButton::VersionFormat p_format) {
@@ -64,7 +65,10 @@ void EditorVersionButton::_notification(int p_what) {
 		case NOTIFICATION_POSTINITIALIZE: {
 			// This can't be done in the constructor because theme cache is not ready yet.
 			set_auto_translate_mode(AUTO_TRANSLATE_MODE_DISABLED);
-			set_text(_get_version_string(format));
+			// Erethea: The short labels (bottom panel, project manager) show
+			// Erethea's version, with the date and the commit of the build.
+			// Godot's version is in the tooltip and in what is copied.
+			set_text(format == FORMAT_WITH_NAME_AND_BUILD ? _get_version_string(format) : EretheaUpdate::get_current_version_label());
 		} break;
 
 		case NOTIFICATION_TRANSLATION_CHANGED: {
@@ -74,16 +78,22 @@ void EditorVersionButton::_notification(int p_what) {
 			} else {
 				build_date = TTR("(unknown)");
 			}
-			set_tooltip_text(vformat(TTR("Git commit date: %s\nClick to copy the version information."), build_date));
+			String tooltip = vformat(TTR("Git commit date: %s\nClick to copy the version information."), build_date);
+			if (format != FORMAT_WITH_NAME_AND_BUILD) {
+				// Erethea: See NOTIFICATION_POSTINITIALIZE.
+				tooltip = _get_version_string(FORMAT_WITH_NAME_AND_BUILD) + "\n" + tooltip;
+			}
+			set_tooltip_text(tooltip);
 		} break;
 	}
 }
 
 void EditorVersionButton::pressed() {
-	DisplayServer::get_singleton()->clipboard_set(_get_version_string(FORMAT_WITH_BUILD));
+	// Erethea: Both versions, for bug reports.
+	DisplayServer::get_singleton()->clipboard_set(EretheaUpdate::get_current_version_label() + " (" + _get_version_string(FORMAT_WITH_BUILD) + ")");
 	EditorToaster *toaster = EditorToaster::get_singleton();
 	if (toaster) {
-		toaster->popup_str(TTR("Copied Godot editor version."));
+		toaster->popup_str(TTR("Copied Erethea editor version."));
 	}
 }
 
