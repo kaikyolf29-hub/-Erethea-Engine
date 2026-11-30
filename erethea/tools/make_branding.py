@@ -1,84 +1,91 @@
 #!/usr/bin/env python3
 """Generate the Erethea Engine branding assets (SVG, PNG, ICO and BMP).
 
-The logo is a medieval seal: a dark disc with a ring, a row of dots, a cross
-and an inner ring, and in the middle a "C"-shaped crescent pierced by a sword
-that makes it an "E" (the art is in `erethea/branding/source/`). This script
-draws the emblem from its geometry, measured on `emblem.png`, so that each size
-gets a drawing made for it:
+The logo is Erethea's mascot: a red pixel-art creature with its arms up and
+two white eyes (Kaiky's art, in `erethea/branding/source/mascot.png`), wearing
+a gold crown that is Erethea's own. Like
+Godot's robot head, it is both the app icon and the default icon of new
+projects, on a dark rounded tile, and the full logo puts it over the
+ERETHEA / ENGINE lettering, drawn in a matching pixel font.
 
-- "seal", from 128 px up: the whole seal, with lines thicker than in the art;
-- "medium", from 40 to 127 px: one thick ring instead of the rings and dots,
-  and a bigger "E" with a thicker sword;
-- "small", up to 39 px: a bolder "E" whose straight edges sit on the pixel
-  grid, without the details that would be a blur.
-
-The lettering under the logo is traced from `logo.png` with potrace and kept
-in `source/lettering.json`, so only a new lettering needs potrace.
+Everything is drawn on a pixel grid, so it stays crisp: each icon size gets
+the biggest whole number of screen pixels per mascot pixel that fits (one at
+16 to 24 px, two at 32 and 40 px, three at 48 px and so on) and sits on whole
+pixels, instead of one drawing shrunk to every size.
 
 The generated files live in `erethea/branding/` and are committed, so building
 the engine never needs this script. Run it again only when the logo changes:
 
-    pip install pillow numpy
+    pip install pillow
     python erethea/tools/make_branding.py
     prek run svgo --files erethea/branding/*.svg   # Same SVG optimization as the CI.
     python erethea/tools/rebrand.py                # Copy the new files into the engine.
 
 Rasterizing the SVGs needs Node.js with Playwright and Chromium
-(`npm install playwright && npx playwright install chromium`). After changing
-the lettering in `logo.png`, add `--retrace` (it needs potrace:
-`sudo apt install potrace`, `brew install potrace` or `choco install potrace`).
+(`npm install playwright && npx playwright install chromium`).
 """
 
 from __future__ import annotations
 
-import json
-import math
 import os
-import re
 import subprocess
 import sys
-import tempfile
-from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BRANDING = ROOT / "erethea" / "branding"
-SOURCE = BRANDING / "source"
-LETTERING = SOURCE / "lettering.json"
 RASTERIZE_JS = Path(__file__).resolve().parent / "rasterize.mjs"
 
-# Brand colors, taken from the art.
-INK = "#0b0b10"
-CREAM = "#efe6d2"
+# The mascot, one character per pixel: Kaiky's creature (the rows from the
+# arms down are the art, pixel for pixel) with a crown of its own on top, so it
+# is Erethea's and not the art's original app's. The colors are in MASCOT_COLORS.
+MASCOT = [
+    "....Y.Y.Y....",
+    "....YYYYY....",
+    "#...YgYgY...#",
+    "##...###...##",
+    ".###########.",
+    "..#########..",
+    "..##o###o##..",
+    "..#########..",
+    "...##...##...",
+    "...#.....#...",
+]
+MASCOT_WIDTH = len(MASCOT[0])
+MASCOT_HEIGHT = len(MASCOT)
+
+# Brand colors. The red and the eyes come from the art.
+RED = "#ff3a4e"
+EYE = "#fff4f0"
+GOLD = "#ffc93c"
+GEM = "#4fd1ff"
+TILE = "#17151c"  # The icon's rounded tile, close to the art's dark background.
+TILE_EDGE = "#332d38"  # A lighter edge, so the tile shows on dark desktops too.
+CREAM = "#f4ede4"  # Lettering on dark backgrounds.
+INK = "#17151c"  # Lettering on light backgrounds.
 TEXT = "#e0e0e0"  # Lettering inside the editor: its light theme turns this color dark gray.
 
-# The emblem is drawn in a 1024x1024 box, as in emblem.png.
-EMBLEM_SIZE = 1024
-CENTER = 512.0
-# The crescent is the part of one circle outside another; its tips are where
-# the two circles meet, and in the art they end in short vertical strokes.
-CRESCENT_OUTER = (540.0, 295.0)  # Center x and radius (center y is CENTER).
-CRESCENT_INNER = (610.0, 245.0)
-# The sword, from left to right: the pommel, the grip, the guard and the blade.
-POMMEL_X = 192.0
-GUARD_LEFT, GUARD_RIGHT = 434.0, 461.0
-BLADE_SHOULDER, BLADE_TIP = 752.0, 840.0
-FULLER = (478.0, 704.0)  # The groove along the blade.
+MASCOT_COLORS = {"#": RED, "o": EYE, "Y": GOLD, "g": GEM}
 
-# Where things are in logo.png (2048x2360): the emblem, and the "ERETHEA"
-# lettering over the "ENGINE" line.
-LOGO_EMBLEM = (280, 96, 1767, 1583)
-LOGO_WORD_ROWS = (1790, 2040)
-LOGO_TEXT_ROWS = (1790, 2230)
-
-# Sizes in pixels from which each drawing is used.
-MEDIUM_FROM = 40
-SEAL_FROM = 128
+# The lettering's pixel font: 7 pixels tall, with strokes two pixels wide.
+FONT = {
+    "A": [".####.", "##..##", "##..##", "######", "##..##", "##..##", "##..##"],
+    "E": ["######", "##....", "##....", "#####.", "##....", "##....", "######"],
+    "G": [".####.", "##..##", "##....", "##.###", "##..##", "##..##", ".####."],
+    "H": ["##..##", "##..##", "##..##", "######", "##..##", "##..##", "##..##"],
+    "I": ["##", "##", "##", "##", "##", "##", "##"],
+    "N": ["##...##", "###..##", "####.##", "##.####", "##..###", "##...##", "##...##"],
+    "R": ["#####.", "##..##", "##..##", "#####.", "##.##.", "##..##", "##..##"],
+    "T": ["######", "..##..", "..##..", "..##..", "..##..", "..##..", "..##.."],
+}
+FONT_HEIGHT = 7
+WORD = "ERETHEA"
+SUBTITLE = "ENGINE"
+SUBTITLE_SPACING = 3  # Pixels between the letters of "ENGINE", which is set wide.
 
 # Godot's boot splash background, Color(0.14, 0.14, 0.14).
 SPLASH_BACKGROUND = "#242424"
-# Inno Setup wizard images for 100%, 150% and 200% screen scaling: the emblem
+# Inno Setup wizard images for 100%, 150% and 200% screen scaling: the icon
 # in the corner of every page, and the full logo beside the last page.
 INSTALLER_SMALL_SIZES = [(55, 58), (83, 80), (110, 106)]
 INSTALLER_LARGE_SIZES = [(164, 314), (328, 628)]
@@ -86,267 +93,81 @@ INSTALLER_LARGE_SIZES = [(164, 314), (328, 628)]
 # (16 in the title bar, 24 to 48 in the taskbar and on the desktop at 100% to
 # 200% screen scaling, 256 for extra large icons) instead of shrinking a big one.
 ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
+# How much of the tile's width the mascot may take.
+ICON_FILL = 0.82
 
 
 def num(value: float) -> str:
-    text = f"{value:.2f}".rstrip("0").rstrip(".")
+    text = f"{value:.3f}".rstrip("0").rstrip(".")
     return "0" if text == "-0" else text
 
 
-def detail_for(pixels: float) -> str:
-    if pixels >= SEAL_FROM:
-        return "seal"
-    if pixels >= MEDIUM_FROM:
-        return "medium"
-    return "small"
+def grid_path(rows: list[str], x: float, y: float, cell: float, chars: str) -> str:
+    """Path data for the pixels of `rows` that are one of `chars`, `cell` wide, from (x, y).
 
-
-def emblem(x: float, y: float, size: float, detail: str | None = None, inverted: bool = False) -> str:
-    """The emblem at (x, y), `size` pixels wide, drawn for that size unless `detail` says otherwise.
-
-    `inverted` is the light disc for dark backgrounds."""
-    detail = detail or detail_for(size)
-    disc, ink = (CREAM, INK) if inverted else (INK, CREAM)
-    scale = size / EMBLEM_SIZE
-    small = detail == "small"
-    tiny = small and size <= 24
-
-    # Per drawing: the scale of the "E", the outer margin and ring width, and
-    # how much thicker the strokes are than in the art.
-    if detail == "seal":
-        k, margin, ring, bold, sword_bold = 1.0, 22.0, 20.0, 0.0, 6.0
-    elif detail == "medium":
-        k, margin, ring, bold, sword_bold = 1.12, 16.0, 52.0, 0.0, 14.0
-    elif tiny:
-        k, margin, ring, bold, sword_bold = 1.2, 0.0, 80.0, 34.0, 34.0
-    else:
-        k, margin, ring, bold, sword_bold = 1.18, 0.0, 72.0, 24.0, 24.0
-
-    if small:
-        # Half a pixel of the dark disc around the ring, so the edge shows on light backgrounds too.
-        margin = 0.5 / scale
-
-    def grow(v: float) -> float:
-        """Scale the "E" about the center."""
-        return CENTER + (v - CENTER) * k
-
-    def snap(v: float, origin: float) -> float:
-        """In small icons, move a straight edge onto the pixel grid, so it is crisp."""
-        if not small:
-            return v
-        return (round(origin + v * scale) - origin) / scale
-
-    pixel = 1 / scale
-    parts = [f'<circle cx="{num(CENTER)}" cy="{num(CENTER)}" r="{num(CENTER)}" fill="{disc}"/>']
-    parts.append(
-        f'<circle cx="{num(CENTER)}" cy="{num(CENTER)}" r="{num(CENTER - margin - ring / 2)}" fill="none" '
-        f'stroke="{ink}" stroke-width="{num(ring)}"/>'
-    )
-    if detail == "seal":
-        # A row of dots every 6 degrees, with a gap for the cross at the top.
-        dots_radius = CENTER - margin - ring - 32
-        for i in range(60):
-            if i in (59, 0, 1):
+    Each run of pixels in a row is one rectangle, so neighbors share edges and
+    no seams show between them."""
+    d = []
+    for r, row in enumerate(rows):
+        c = 0
+        while c < len(row):
+            if row[c] not in chars:
+                c += 1
                 continue
-            angle = math.radians(i * 6)
-            parts.append(
-                f'<circle cx="{num(CENTER + dots_radius * math.sin(angle))}" '
-                f'cy="{num(CENTER - dots_radius * math.cos(angle))}" r="10" fill="{ink}"/>'
+            start = c
+            while c < len(row) and row[c] in chars:
+                c += 1
+            d.append(
+                f"M{num(x + start * cell)} {num(y + r * cell)}h{num((c - start) * cell)}v{num(cell)}"
+                f"h{num(-(c - start) * cell)}z"
             )
-        # The cross pattée: arm length, half width at the ends and at the center.
-        cy = CENTER - dots_radius
-        arm, end, waist = 27, 13, 6
-        points = [
-            (-end, -arm),
-            (end, -arm),
-            (waist, -waist),
-            (arm, -end),
-            (arm, end),
-            (waist, waist),
-            (end, arm),
-            (-end, arm),
-            (-waist, waist),
-            (-arm, end),
-            (-arm, -end),
-            (-waist, -waist),
-        ]
-        parts.append(
-            f'<path fill="{ink}" d="M' + "L".join(f"{num(CENTER + px)} {num(cy + py)}" for px, py in points) + 'Z"/>'
-        )
-        parts.append(
-            f'<circle cx="{num(CENTER)}" cy="{num(CENTER)}" r="{num(dots_radius - 34)}" fill="none" '
-            f'stroke="{ink}" stroke-width="10"/>'
-        )
+    return "".join(d)
 
-    # The crescent.
-    outer_x, outer_r = CRESCENT_OUTER
-    inner_x, inner_r = CRESCENT_INNER[0] + bold * 0.6, CRESCENT_INNER[1] - bold * 0.4
-    d = inner_x - outer_x
-    a = (outer_r * outer_r - inner_r * inner_r + d * d) / (2 * d)
-    h = math.sqrt(outer_r * outer_r - a * a)
-    tip_x = outer_x + a
-    top = (grow(tip_x), grow(CENTER - h))
-    bottom = (grow(tip_x), grow(CENTER + h))
-    parts.append(
-        f'<path fill="{ink}" d="M{num(top[0])} {num(top[1])}'
-        f"A{num(outer_r * k)} {num(outer_r * k)} 0 1 0 {num(bottom[0])} {num(bottom[1])}"
-        f'A{num(inner_r * k)} {num(inner_r * k)} 0 1 1 {num(top[0])} {num(top[1])}Z"/>'
+
+def mascot(x: float, y: float, cell: float) -> str:
+    """The mascot with its top left corner at (x, y), `cell` pixels per pixel of the art."""
+    return "".join(
+        f'<path fill="{color}" d="{grid_path(MASCOT, x, y, cell, char)}"/>' for char, color in MASCOT_COLORS.items()
     )
-    if not tiny:
-        # The tips end in short vertical strokes, which make the "C" an "E".
-        width = 30 + bold * 0.3
-        for side in (-1, 1):
-            y0 = CENTER + side * (h + 8)
-            y1 = CENTER + side * (h - 110 - bold)
-            serif = [
-                (tip_x - 4, y0),
-                (tip_x + width, y0 + side * 10),
-                (tip_x + width * 0.62, y1),
-                (tip_x + width * 0.3, y1),
-            ]
-            parts.append(
-                f'<path fill="{ink}" d="M' + "L".join(f"{num(grow(px))} {num(grow(py))}" for px, py in serif) + 'Z"/>'
-            )
 
-    # The sword.
-    def band(height: float) -> tuple[float, float]:
-        """Top and bottom of a horizontal stroke centered on the emblem, at least a pixel thick."""
-        upper = snap(CENTER - height * k / 2, y)
-        lower = snap(CENTER + height * k / 2, y)
-        if small and lower - upper < pixel:
-            upper = snap(CENTER - pixel / 2 + 0.001, y)
-            lower = upper + pixel
-        return upper, lower
 
-    guard_left = snap(grow(GUARD_LEFT - sword_bold * 0.3), x)
-    guard_right = snap(grow(GUARD_RIGHT + sword_bold * 0.3), x)
-    if small and guard_right - guard_left < pixel:
-        guard_right = guard_left + pixel
-    grip_top, grip_bottom = band(34 + sword_bold * 0.5)
-    pommel_x = grow(POMMEL_X)
-    parts.append(
-        f'<path fill="{ink}" d="M{num(pommel_x)} {num(grip_top)}H{num(guard_left)}V{num(grip_bottom)}H{num(pommel_x)}Z"/>'
-    )
-    blade_top, blade_bottom = band(64 + sword_bold)
-    edge = (48 + sword_bold) * k / 2
-    shoulder, tip = grow(BLADE_SHOULDER), grow(BLADE_TIP)
-    parts.append(
-        f'<path fill="{ink}" d="M{num(guard_right)} {num(blade_top)}L{num(shoulder)} {num(CENTER - edge)}'
-        f"L{num(tip)} {num(CENTER)}L{num(shoulder)} {num(CENTER + edge)}L{num(guard_right)} {num(blade_bottom)}"
-        'Z"/>'
-    )
-    if detail == "seal":
+def text_width(text: str, cell: float, spacing: int = 1) -> float:
+    return (sum(len(FONT[ch][0]) for ch in text) + spacing * (len(text) - 1)) * cell
+
+
+def lettering(text: str, x: float, y: float, cell: float, color: str, spacing: int = 1) -> str:
+    """`text` in the pixel font, from (x, y), `cell` pixels per font pixel."""
+    d = []
+    for ch in text:
+        glyph = FONT[ch]
+        d.append(grid_path(glyph, x, y, cell, "#"))
+        x += (len(glyph[0]) + spacing) * cell
+    return f'<path fill="{color}" d="{"".join(d)}"/>'
+
+
+def icon_cell(size: int) -> int:
+    """Screen pixels per mascot pixel in a `size` pixel icon."""
+    return max(1, int(size * ICON_FILL / max(MASCOT_WIDTH, MASCOT_HEIGHT)))
+
+
+def icon(size: int, x: float = 0, y: float = 0) -> str:
+    """The app icon, `size` pixels wide, at (x, y): the mascot on its tile, on whole pixels."""
+    cell = icon_cell(size)
+    radius = size * 14 / 128
+    parts = []
+    if size >= 32:
+        edge = max(1, round(size / 32))
         parts.append(
-            f'<rect width="{num((FULLER[1] - FULLER[0]) * k)}" height="{num(8 * k)}" x="{num(grow(FULLER[0]))}" '
-            f'y="{num(CENTER - 4 * k)}" fill="{disc}" rx="{num(4 * k)}"/>'
+            f'<rect width="{num(size - edge)}" height="{num(size - edge)}" x="{num(x + edge / 2)}" '
+            f'y="{num(y + edge / 2)}" fill="{TILE}" stroke="{TILE_EDGE}" stroke-width="{edge}" '
+            f'rx="{num(radius - edge / 2)}"/>'
         )
-    guard_half = 100 * (0.75 if tiny else 0.8 if small else 1.0) * k
-    middle = (guard_left + guard_right) / 2
-    point = (guard_right - guard_left) * 0.6
-    g0, g1 = CENTER - guard_half, CENTER + guard_half
-    parts.append(
-        f'<path fill="{ink}" d="M{num(guard_left)} {num(g0 + point)}L{num(middle)} {num(g0)}'
-        f"L{num(guard_right)} {num(g0 + point)}V{num(g1 - point)}L{num(middle)} {num(g1)}"
-        f'L{num(guard_left)} {num(g1 - point)}Z"/>'
-    )
-    if small and not tiny:
-        parts.append(f'<circle cx="{num(pommel_x)}" cy="{num(CENTER)}" r="{num((40 + bold * 0.3) * k)}" fill="{ink}"/>')
-    elif not small:
+    else:
         parts.append(
-            f'<circle cx="{num(pommel_x)}" cy="{num(CENTER)}" r="{num((36 + sword_bold * 0.3) * k)}" fill="{ink}"/>'
+            f'<rect width="{size}" height="{size}" x="{num(x)}" y="{num(y)}" fill="{TILE}" rx="{num(radius)}"/>'
         )
-        parts.append(f'<circle cx="{num(pommel_x)}" cy="{num(CENTER)}" r="{num(12 * k)}" fill="{disc}"/>')
-
-    return f'<g transform="translate({num(x)} {num(y)})scale({scale:g})">' + "".join(parts) + "</g>"
-
-
-@dataclass
-class Shape:
-    """Traced path data, in the potrace units of its source image, and its box in source pixels."""
-
-    path: str
-    image_height: int
-    left: float
-    top: float
-    right: float
-    bottom: float
-
-    @property
-    def width(self) -> float:
-        return self.right - self.left
-
-    @property
-    def height(self) -> float:
-        return self.bottom - self.top
-
-    def place(self, x: float, y: float, height: float, color: str) -> tuple[str, float]:
-        """Draw the shape with its top left corner at (x, y), `height` pixels tall. Return it and its width."""
-        k = height / self.height
-        transform = (
-            f"translate({x:g} {y:g})scale({k:g})translate({-self.left:g} {-self.top:g})"
-            f"translate(0 {self.image_height})scale(.1 -.1)"
-        )
-        return f'<path fill="{color}" transform="{transform}" d="{self.path}"/>', self.width * k
-
-
-def trace(mask, image_height: int) -> Shape:
-    """Trace a boolean mask (True where the shape is) with potrace."""
-    import numpy as np
-    from PIL import Image
-
-    ys, xs = np.nonzero(mask)
-    with tempfile.TemporaryDirectory() as folder:
-        bitmap = Path(folder) / "mask.pbm"
-        vector = Path(folder) / "mask.svg"
-        Image.fromarray(np.where(mask, 0, 255).astype(np.uint8)).convert("1").save(bitmap)
-        subprocess.run(
-            [
-                "potrace",
-                str(bitmap),
-                "--svg",
-                "--flat",
-                "--turdsize",
-                "4",
-                "--alphamax",
-                "1.0",
-                "--opttolerance",
-                "0.3",
-                "--output",
-                str(vector),
-            ],
-            check=True,
-        )
-        text = vector.read_text(encoding="utf-8")
-    found = re.search(r'<path d="([^"]+)"', text)
-    if found is None:
-        raise RuntimeError("potrace wrote no path")
-    path = " ".join(found.group(1).split())
-    return Shape(path, mask.shape[0], float(xs.min()), float(ys.min()), float(xs.max() + 1), float(ys.max() + 1))
-
-
-def retrace_lettering() -> None:
-    import numpy as np
-    from PIL import Image
-
-    logo = np.array(Image.open(SOURCE / "logo.png").convert("RGBA")).astype(int)
-    lettering = (logo[..., 0] < 128) & (logo[..., 3] > 128)
-    logo_rows = np.indices(lettering.shape)[0]
-
-    def rows_between(first: int, last: int):
-        return lettering & (logo_rows >= first) & (logo_rows < last)
-
-    shapes = {
-        "word": trace(rows_between(*LOGO_WORD_ROWS), lettering.shape[0]),
-        "text": trace(rows_between(*LOGO_TEXT_ROWS), lettering.shape[0]),
-    }
-    data = {name: shape.__dict__ for name, shape in shapes.items()}
-    LETTERING.write_text(json.dumps(data, indent="\t") + "\n", encoding="utf-8", newline="\n")
-    print(f"wrote {LETTERING.relative_to(ROOT).as_posix()}")
-
-
-def load_lettering() -> dict[str, Shape]:
-    data = json.loads(LETTERING.read_text(encoding="utf-8"))
-    return {name: Shape(**values) for name, values in data.items()}
+    parts.append(mascot(x + (size - MASCOT_WIDTH * cell) // 2, y + (size - MASCOT_HEIGHT * cell) // 2, cell))
+    return "".join(parts)
 
 
 def console_badge(size: float) -> str:
@@ -367,68 +188,110 @@ def svg(width: float, height: float, body: str) -> str:
     )
 
 
-def vertical_logo(
-    lettering: dict[str, Shape], x: float, y: float, height: float, dark_background: bool
-) -> tuple[str, float]:
-    """The logo as in logo.png: the emblem over the lettering. Return it and its width."""
-    left, top, right, _ = LOGO_EMBLEM
-    text = lettering["text"]
-    k = height / (text.bottom - top)
-    letters, _ = text.place(
-        x + (text.left - left) * k, y + (text.top - top) * k, text.height * k, CREAM if dark_background else INK
-    )
-    size = (right - left) * k
-    return emblem(x, y, size, "seal", inverted=dark_background) + letters, size
+def vertical_logo(cell: int, dark_background: bool) -> tuple[str, int, int]:
+    """The full logo: the mascot over ERETHEA and a smaller ENGINE. Return it, its width and its height.
+
+    `cell` is the size of a mascot pixel; the word uses half of it and ENGINE a quarter."""
+    word_cell, subtitle_cell = cell / 2, cell / 4
+    word_width = text_width(WORD, word_cell)
+    subtitle_width = text_width(SUBTITLE, subtitle_cell, SUBTITLE_SPACING)
+    mascot_width = MASCOT_WIDTH * cell
+    width = round(max(mascot_width, word_width, subtitle_width))
+
+    def centered(w: float) -> float:
+        return round((width - w) / 2)
+
+    y = 0.0
+    body = mascot(centered(mascot_width), y, cell)
+    y += MASCOT_HEIGHT * cell + cell * 1.5
+    body += lettering(WORD, centered(word_width), y, word_cell, CREAM if dark_background else INK)
+    y += FONT_HEIGHT * word_cell + cell
+    body += lettering(SUBTITLE, centered(subtitle_width), y, subtitle_cell, RED, SUBTITLE_SPACING)
+    y += FONT_HEIGHT * subtitle_cell
+    return body, width, round(y)
 
 
-def build_svgs(lettering: dict[str, Shape]) -> dict[str, str]:
+def placed(body: str, x: float, y: float) -> str:
+    return f'<g transform="translate({num(x)} {num(y)})">{body}</g>' if x or y else body
+
+
+def build_svgs() -> dict[str, str]:
     files: dict[str, str] = {}
 
     # App icon, also the default icon of new projects. The project manager
     # shows it at 64 px (more with a bigger editor scale) and games show it in
-    # the taskbar, so it is the medium drawing.
-    files["icon.svg"] = svg(128, 128, emblem(0, 0, 128, "medium"))
-    files["icon_console.svg"] = svg(128, 128, emblem(0, 0, 128, "medium") + console_badge(128))
+    # the taskbar.
+    files["icon.svg"] = svg(128, 128, icon(128))
+    files["icon_console.svg"] = svg(128, 128, icon(128) + console_badge(128))
 
-    # 16x16 icon for the editor's "About" menu entry.
-    files["editor_icon_16.svg"] = svg(16, 16, emblem(0, 0, 16))
+    # 16x16 icon for the editor's "About" menu entry: the mascot alone, as
+    # menu icons have no tile.
+    files["editor_icon_16.svg"] = svg(16, 16, mascot((16 - MASCOT_WIDTH) // 2, (16 - MASCOT_HEIGHT) // 2, 1))
+
+    # Thumbnail of a project.godot file in the project manager's import dialog
+    # (replaces editor/icons/GodotFile.svg): Godot's page outline, with the
+    # mascot instead of the robot head.
+    files["project_file.svg"] = svg(
+        64,
+        64,
+        mascot(32 - MASCOT_WIDTH, 33 - MASCOT_HEIGHT, 2)
+        + '<path fill="#fff" fill-opacity=".6" d="M14 5a4 4 0 0 0-4 4v46a4 4 0 0 0 4 4h36a4 4 0 0 0 '
+        "4-4V22a1 1 0 0 0-.285-.707l-16-16A1 1 0 0 0 37 5zm0 2h22v12a4 4 0 0 0 4 4h12v32a2 2 0 0 1-2 2H14a2 2 0 0 "
+        '1-2-2V9a2 2 0 0 1 2-2z"/>',
+    )
 
     # Logo for the About dialog and credits (replaces editor/icons/Logo.svg):
-    # the emblem beside the lettering, to fit where Godot's logo was.
-    letters, width = lettering["text"].place(70, 10, 44, TEXT)
-    files["logo.svg"] = svg(round(70 + width + 4), 64, emblem(4, 4, 56) + letters)
+    # the mascot beside the lettering, about as tall as both lines of it.
+    cell = 56 // MASCOT_HEIGHT
+    word_x = 4 + MASCOT_WIDTH * cell + 14
+    files["logo.svg"] = svg(
+        round(word_x + text_width(WORD, 4) + 4),
+        64,
+        mascot(4, (64 - MASCOT_HEIGHT * cell) // 2, cell)
+        + lettering(WORD, word_x, 8, 4, TEXT)
+        + lettering(SUBTITLE, word_x, 42, 2, RED, SUBTITLE_SPACING),
+    )
 
     # Project manager title bar logo (replaces editor/icons/TitleBarLogo.svg).
-    word, width = lettering["word"].place(26, 7, 10, TEXT)
-    files["title_bar_logo.svg"] = svg(round(26 + width + 2), 24, emblem(2, 2, 20) + word)
+    cell = max(1, 22 // MASCOT_HEIGHT)
+    word_x = 2 + MASCOT_WIDTH * cell + 6
+    files["title_bar_logo.svg"] = svg(
+        round(word_x + text_width(WORD, 2) + 2),
+        24,
+        mascot(2, (24 - MASCOT_HEIGHT * cell) // 2, cell) + lettering(WORD, word_x, 5, 2, TEXT),
+    )
 
     # Boot splash, on the engine's dark gray: the logo for dark backgrounds,
     # centered on a transparent 800x600 canvas.
-    _, width = vertical_logo(lettering, 0, 0, 460, True)
-    body, _ = vertical_logo(lettering, (800 - width) / 2, 70, 460, True)
-    files["splash.svg"] = svg(800, 600, body)
+    body, width, height = vertical_logo(20, True)
+    files["splash.svg"] = svg(800, 600, placed(body, (800 - width) // 2, (600 - height) // 2))
 
     # The README's logo, for GitHub's light and dark themes.
     for name, dark in (("logo_vertical.svg", False), ("logo_vertical_dark.svg", True)):
-        body, width = vertical_logo(lettering, 0, 0, 360, dark)
-        files[name] = svg(round(width), 360, body)
+        body, width, height = vertical_logo(16, dark)
+        files[name] = svg(width, height, body)
     return files
 
 
-def installer_images(lettering: dict[str, Shape]) -> dict[str, tuple[int, int, str]]:
+def installer_images() -> dict[str, tuple[int, int, str]]:
     """The installer's wizard images (size and SVG), by BMP file name. They are only rasterized."""
     files: dict[str, tuple[int, int, str]] = {}
     for w, h in INSTALLER_SMALL_SIZES:
         size = min(w, h)
-        files[f"installer_small_{w}x{h}.bmp"] = (w, h, svg(w, h, emblem((w - size) / 2, (h - size) / 2, size)))
+        files[f"installer_small_{w}x{h}.bmp"] = (w, h, svg(w, h, icon(size, (w - size) // 2, (h - size) // 2)))
     for w, h in INSTALLER_LARGE_SIZES:
-        logo_height = w * 1.1
-        _, logo_width = vertical_logo(lettering, 0, 0, logo_height, True)
-        body, _ = vertical_logo(lettering, (w - logo_width) / 2, (h - logo_height) / 2, logo_height, True)
+        # The biggest mascot pixel, in steps of 4 so the lettering stays on whole pixels, that leaves a margin.
+        cell = int(w * 0.8 / (text_width(WORD, 0.5))) // 4 * 4
+        body, width, height = vertical_logo(cell, True)
         files[f"installer_large_{w}x{h}.bmp"] = (
             w,
             h,
-            svg(w, h, f'<rect width="{w}" height="{h}" fill="{SPLASH_BACKGROUND}"/>' + body),
+            svg(
+                w,
+                h,
+                f'<rect width="{w}" height="{h}" fill="{SPLASH_BACKGROUND}"/>'
+                + placed(body, (w - width) // 2, (h - height) // 2),
+            ),
         )
     return files
 
@@ -458,11 +321,8 @@ def build_bmp(source: Path, dst: Path) -> None:
 
 
 def main() -> int:
-    if "--retrace" in sys.argv[1:]:
-        retrace_lettering()
-    lettering = load_lettering()
     BRANDING.mkdir(parents=True, exist_ok=True)
-    for name, content in build_svgs(lettering).items():
+    for name, content in build_svgs().items():
         (BRANDING / name).write_text(content, encoding="utf-8", newline="\n")
         print(f"wrote erethea/branding/{name}")
 
@@ -472,18 +332,16 @@ def main() -> int:
         (BRANDING / "icon.svg", BRANDING / "app_icon.png", 128, 128),
         (BRANDING / "splash.svg", BRANDING / "splash.png", 800, 600),
     ]
-    (tmp / "icon_256.svg").write_text(svg(256, 256, emblem(0, 0, 256)), encoding="utf-8")
+    (tmp / "icon_256.svg").write_text(svg(256, 256, icon(256)), encoding="utf-8")
     jobs.append((tmp / "icon_256.svg", BRANDING / "icon_256.png", 256, 256))
-    installer = installer_images(lettering)
+    installer = installer_images()
     for bmp, (w, h, content) in installer.items():
         (tmp / f"{bmp}.svg").write_text(content, encoding="utf-8")
         jobs.append((tmp / f"{bmp}.svg", tmp / f"{bmp}.png", w, h))
     # Each icon size is drawn for that size.
     for size in ICO_SIZES:
-        (tmp / f"icon_{size}.svg").write_text(svg(size, size, emblem(0, 0, size)), encoding="utf-8")
-        (tmp / f"console_{size}.svg").write_text(
-            svg(size, size, emblem(0, 0, size) + console_badge(size)), encoding="utf-8"
-        )
+        (tmp / f"icon_{size}.svg").write_text(svg(size, size, icon(size)), encoding="utf-8")
+        (tmp / f"console_{size}.svg").write_text(svg(size, size, icon(size) + console_badge(size)), encoding="utf-8")
         jobs.append((tmp / f"icon_{size}.svg", tmp / f"icon_{size}.png", size, size))
         jobs.append((tmp / f"console_{size}.svg", tmp / f"console_{size}.png", size, size))
     rasterize(jobs)

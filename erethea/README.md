@@ -2073,12 +2073,15 @@ da Godot também ficam como estão.
 
 ## Logo
 
-O logo é um emblema medieval: um disco escuro com dois anéis finos, uma fileira
-de pontos e uma cruz, e no meio um "C" em meia-lua atravessado por uma espada,
-que forma o "E". Embaixo vai o letreiro ERETHEA / ENGINE. O desenho original
-fica em `branding/source/`: `emblem.png` (só o emblema), `logo.png` (logo
-completo, para fundo claro) e `logo_dark_background.png` (as cores trocadas,
-para fundo escuro).
+O logo é o mascote da Erethea: um bichinho vermelho em pixel art, de braços
+para cima e dois olhos brancos, desenhado pelo Kaiky (o print original está em
+`branding/source/mascot.png`), com uma coroa dourada de pedras azuis que é só
+da Erethea (o bichinho do print é o de outro app do Kaiky, e a coroa dá a
+identidade própria, escolhida por ele em 30/11). Como a cabeça de robô da Godot, ele é ao mesmo
+tempo o ícone do programa e o ícone padrão de todo projeto novo, num quadrado
+escuro de cantos arredondados. No logo completo ele fica em cima do letreiro
+ERETHEA / ENGINE, escrito numa fonte pixel que combina com ele. Ele substituiu
+o selo medieval em 30/11 (pedido do Kaiky).
 
 Onde ele aparece:
 
@@ -2087,35 +2090,30 @@ Onde ele aparece:
 | Ícone do executável e do instalador (16 a 256 px) | `branding/erethea.ico`, `branding/erethea_console.ico` |
 | Ícone do app e de projetos novos | `branding/icon.svg`, `branding/app_icon.png` |
 | Splash ao abrir a engine | `branding/splash.png` (logo para fundo escuro) |
-| Tela "Sobre" e créditos | `branding/logo.svg` (emblema ao lado do letreiro) |
+| Tela "Sobre" e créditos | `branding/logo.svg` (mascote ao lado do letreiro) |
 | Barra de título do Gerenciador de Projetos | `branding/title_bar_logo.svg` |
+| Menu "Sobre" do editor (16 px) | `branding/editor_icon_16.svg` (o mascote sem o quadrado) |
+| Miniatura do `project.godot` ao importar um projeto | `branding/project_file.svg` |
 | Instalador (canto das páginas e última página) | `branding/installer_*.bmp` |
-| `README.md` | `branding/logo_vertical.svg` e `branding/logo_vertical_dark.svg` |
+| `README.md` e página de download | `branding/logo_vertical.svg` e `branding/logo_vertical_dark.svg` |
 
-O emblema é desenhado pela geometria (medida no `emblem.png`), com um desenho
-para cada tamanho, em vez de um só encolhido (pedido do Kaiky em 28/11: o
-ícone ficava fraco na área de trabalho, as linhas finas creme sumiam no
-escuro):
+Tudo é desenhado num grid de pixels, para ficar nítido em qualquer tamanho:
+cada tamanho de ícone usa o maior número inteiro de pixels da tela por pixel
+do mascote que cabe (1 de 16 a 24 px, 2 em 32 e 40 px, 3 em 48 px, 4 em 64 px,
+e assim por diante), sempre em pixels inteiros, em vez de um desenho só
+encolhido. O `.ico` tem 16, 20, 24, 32, 40, 48, 64, 96, 128 e 256 px, e o
+Windows escolhe o de cada lugar. No Windows, a janela do editor e do
+gerenciador de projetos usa o ícone do executável (`main/main.cpp`), não o
+`app_icon.png` de 128 px encolhido; o teste da barra de título confere que o
+ícone pequeno da janela é o desenho de 16 px do executável.
 
-| Tamanho | Desenho |
-| --- | --- |
-| 128 px ou mais (ícone grande, splash, instalador, README) | O selo inteiro, com o anel de fora, os pontos e o anel de dentro mais grossos que na arte |
-| 40 a 127 px (ícone médio, "Sobre", projetos novos) | Um anel grosso no lugar dos anéis e pontos, e o "E" maior, com a espada mais grossa |
-| Até 39 px (barra de título, barra de tarefas, menu) | O "E" mais grosso, com as bordas retas da espada no grid de pixels; até 24 px sem as pontas da lua nem o pomo |
-
-O `.ico` tem 16, 20, 24, 32, 40, 48, 64, 96, 128 e 256 px, e o Windows escolhe
-o desenho de cada lugar. No Windows, a janela do editor e do gerenciador de
-projetos usa o ícone do executável (`main/main.cpp`), não mais o `app_icon.png`
-de 128 px encolhido; o teste da barra de título confere que o ícone pequeno da
-janela é o desenho de 16 px do executável.
-
-Para mudar o logo, mude a geometria em `tools/make_branding.py` (ou o
-`branding/source/logo.png`, para o letreiro) e rode:
+Para mudar o logo, mude o desenho (`MASCOT`, `FONT` e as cores) em
+`tools/make_branding.py` e rode:
 
 ```sh
-pip install pillow numpy
+pip install pillow
 npm install playwright && npx playwright install chromium
-python erethea/tools/make_branding.py      # --retrace se o letreiro mudou (precisa do potrace)
+python erethea/tools/make_branding.py
 prek run svgo --files erethea/branding/*.svg
 python erethea/tools/rebrand.py
 ```
