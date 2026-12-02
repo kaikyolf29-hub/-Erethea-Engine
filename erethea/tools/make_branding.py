@@ -6,7 +6,9 @@ two white eyes (Kaiky's art, in `erethea/branding/source/mascot.png`), wearing
 a gold crown that is Erethea's own. Like
 Godot's robot head, it is both the app icon and the default icon of new
 projects, on a dark rounded tile, and the full logo puts it over the
-ERETHEA / ENGINE lettering, drawn in a matching pixel font.
+ERETHEA / ENGINE lettering, drawn in a matching pixel font. The executable's
+icon (the .exe, the taskbar, shortcuts and the installer) is the mascot alone
+on a transparent background, like Godot's.
 
 Everything is drawn on a pixel grid, so it stays crisp: each icon size gets
 the biggest whole number of screen pixels per mascot pixel that fits (one at
@@ -168,6 +170,61 @@ def icon(size: int, x: float = 0, y: float = 0) -> str:
         )
     parts.append(mascot(x + (size - MASCOT_WIDTH * cell) // 2, y + (size - MASCOT_HEIGHT * cell) // 2, cell))
     return "".join(parts)
+
+
+def pixel_edges(count: int, total: int, mirrored: bool) -> list[int]:
+    """Edges of `count` pixels of the art spread over `total` screen pixels, on whole pixels.
+
+    When `total` is a multiple of `count`, every pixel of the art gets the same
+    width. Otherwise some get one screen pixel more, like a nearest-neighbor
+    scaling; `mirrored` puts the wider ones in mirrored places, so a symmetric
+    drawing stays symmetric."""
+    widths = [int((i + 1) * total / count + 0.5) - int(i * total / count + 0.5) for i in range(count)]
+    if mirrored:
+        for i in range(count // 2):
+            widths[count - 1 - i] = widths[i]
+    edges = [0]
+    for width in widths:
+        edges.append(edges[-1] + width)
+    return edges
+
+
+def edges_path(rows: list[str], x: float, y: float, xs: list[int], ys: list[int], chars: str) -> str:
+    """Path data for the pixels of `rows` that are one of `chars`, column `c` from
+    x + xs[c] to x + xs[c + 1] and row `r` from y + ys[r] to y + ys[r + 1]."""
+    d = []
+    for r, row in enumerate(rows):
+        c = 0
+        while c < len(row):
+            if row[c] not in chars:
+                c += 1
+                continue
+            start = c
+            while c < len(row) and row[c] in chars:
+                c += 1
+            d.append(
+                f"M{num(x + xs[start])} {num(y + ys[r])}h{xs[c] - xs[start]}v{ys[r + 1] - ys[r]}h{xs[start] - xs[c]}z"
+            )
+    return "".join(d)
+
+
+def bare_icon(size: int) -> str:
+    """The executable's icon, `size` pixels wide: the mascot alone on a transparent background.
+
+    Like Godot's robot head, the icon Windows shows for the executable, in the
+    taskbar, on shortcuts and on the installer has no tile behind it. The
+    mascot is as big as on the tile, on whole pixels. Where whole pixels leave
+    it too small (20, 24 and 40 px), some of its pixels get one screen pixel
+    more, like a nearest-neighbor scaling, so it stays crisp."""
+    width = MASCOT_WIDTH * icon_cell(size)
+    if width < size * ICON_FILL * 0.9:
+        width = round(size * ICON_FILL)
+    xs = pixel_edges(MASCOT_WIDTH, width, True)
+    ys = pixel_edges(MASCOT_HEIGHT, round(width * MASCOT_HEIGHT / MASCOT_WIDTH), False)
+    x, y = (size - xs[-1]) // 2, (size - ys[-1]) // 2
+    return "".join(
+        f'<path fill="{color}" d="{edges_path(MASCOT, x, y, xs, ys, char)}"/>' for char, color in MASCOT_COLORS.items()
+    )
 
 
 def console_badge(size: float) -> str:
@@ -338,10 +395,12 @@ def main() -> int:
     for bmp, (w, h, content) in installer.items():
         (tmp / f"{bmp}.svg").write_text(content, encoding="utf-8")
         jobs.append((tmp / f"{bmp}.svg", tmp / f"{bmp}.png", w, h))
-    # Each icon size is drawn for that size.
+    # Each icon size is drawn for that size, without the tile (see bare_icon()).
     for size in ICO_SIZES:
-        (tmp / f"icon_{size}.svg").write_text(svg(size, size, icon(size)), encoding="utf-8")
-        (tmp / f"console_{size}.svg").write_text(svg(size, size, icon(size) + console_badge(size)), encoding="utf-8")
+        (tmp / f"icon_{size}.svg").write_text(svg(size, size, bare_icon(size)), encoding="utf-8")
+        (tmp / f"console_{size}.svg").write_text(
+            svg(size, size, bare_icon(size) + console_badge(size)), encoding="utf-8"
+        )
         jobs.append((tmp / f"icon_{size}.svg", tmp / f"icon_{size}.png", size, size))
         jobs.append((tmp / f"console_{size}.svg", tmp / f"console_{size}.png", size, size))
     rasterize(jobs)
