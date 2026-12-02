@@ -12,6 +12,8 @@
 #   where the maximize button is, to show the snap layouts;
 # - the editor and the project manager keep the executable's icon, with its
 #   16 px drawing, while games get their icon from the engine;
+# - the executable's icon is erethea/branding/erethea.ico, with a transparent
+#   background, also as Explorer shows it;
 # - a game with `display/window/erethea/modern_title_bar` on gets the same
 #   window (no system title bar, resize borders, maximize), and closes from
 #   its own button; with the setting off, it keeps the system title bar, as in
@@ -530,6 +532,36 @@ function Test-WindowIcon([IntPtr]$hwnd, [string]$name, [bool]$executableIcon) {
 	[void][Win]::FreeLibrary($module)
 }
 
+# The executable's own icon, which Windows shows for the file, on shortcuts, in
+# the taskbar and in the installer: the drawings of erethea/branding/erethea.ico,
+# the mascot alone on a transparent background (no tile behind it), like Godot's.
+function Test-ExecutableIcon {
+	$ico = (Resolve-Path (Join-Path $PSScriptRoot "..\..\branding\erethea.ico")).Path
+	$module = [Win]::LoadLibraryEx($Editor, [IntPtr]::Zero, 0x22) # LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_IMAGE_RESOURCE
+	foreach ($size in 16, 24, 32, 48, 256) {
+		$fromExe = [Win]::LoadImage($module, "GODOT_ICON", 1, $size, $size, 0) # IMAGE_ICON
+		$fromFile = [Win]::LoadImage([IntPtr]::Zero, $ico, 1, $size, $size, 0x10) # LR_LOADFROMFILE
+		Check "The executable has a $size px icon" ($fromExe -ne [IntPtr]::Zero)
+		if (($fromExe -eq [IntPtr]::Zero) -or ($fromFile -eq [IntPtr]::Zero)) {
+			continue
+		}
+		$exe = Get-IconPixels $fromExe "executable-icon-$size-px"
+		$branding = Get-IconPixels $fromFile "branding-icon-$size-px"
+		$same = ($exe.Width -eq $branding.Width) -and (-not (Compare-Object $exe.Pixels $branding.Pixels -SyncWindow 0))
+		Check "The executable's $size px icon is the one in erethea/branding/erethea.ico" $same "$($exe.Width)x$($exe.Height)"
+		$cornerAlpha = ($exe.Pixels[0] -shr 24) -band 0xFF
+		Check "The executable's $size px icon has a transparent background" ($cornerAlpha -eq 0) "corner alpha $cornerAlpha"
+	}
+	[void][Win]::FreeLibrary($module)
+	# The icon Explorer shows for the file.
+	$shell = [System.Drawing.Icon]::ExtractAssociatedIcon($Editor)
+	$shown = Get-IconPixels $shell.Handle "explorer-icon"
+	$fromFile = [Win]::LoadImage([IntPtr]::Zero, $ico, 1, $shown.Width, $shown.Height, 0x10) # LR_LOADFROMFILE
+	$expected = Get-IconPixels $fromFile "branding-icon-explorer-size"
+	$same = ($shown.Width -eq $expected.Width) -and (-not (Compare-Object $shown.Pixels $expected.Pixels -SyncWindow 0))
+	Check "Explorer shows the executable with the $($shown.Width) px drawing of erethea.ico" $same
+}
+
 # Snapping on this desktop, with a native window as a reference.
 $arranging = 0
 [void][Win]::SystemParametersInfo(0x0082, 0, [ref]$arranging, 0) # SPI_GETWINARRANGING
@@ -548,6 +580,8 @@ Stop-Process -Id $reference.Id -Force -ErrorAction SilentlyContinue
 Press-Escape
 
 $renderer = @("--rendering-method", "gl_compatibility", "--rendering-driver", "opengl3_angle")
+
+Test-ExecutableIcon
 
 # Project manager.
 $pm = Start-Engine (@("--project-manager") + $renderer) "project-manager"
