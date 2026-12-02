@@ -2083,11 +2083,16 @@ escuro de cantos arredondados. No logo completo ele fica em cima do letreiro
 ERETHEA / ENGINE, escrito numa fonte pixel que combina com ele. Ele substituiu
 o selo medieval em 30/11 (pedido do Kaiky).
 
+O ícone de fora, que o Windows mostra no executável, na barra de tarefas, nos
+atalhos e no instalador, é só o mascote com a coroa, com fundo transparente e
+sem o quadrado, como o da Godot (pedido do Kaiky em 02/12). Dentro do editor
+nada mudou.
+
 Onde ele aparece:
 
 | Lugar | Arquivo |
 | --- | --- |
-| Ícone do executável e do instalador (16 a 256 px) | `branding/erethea.ico`, `branding/erethea_console.ico` |
+| Ícone do executável, da barra de tarefas, dos atalhos e do instalador (16 a 256 px, fundo transparente) | `branding/erethea.ico`, `branding/erethea_console.ico` |
 | Ícone do app e de projetos novos | `branding/icon.svg`, `branding/app_icon.png` |
 | Splash ao abrir a engine | `branding/splash.png` (logo para fundo escuro) |
 | Tela "Sobre" e créditos | `branding/logo.svg` (mascote ao lado do letreiro) |
@@ -2101,11 +2106,16 @@ Tudo é desenhado num grid de pixels, para ficar nítido em qualquer tamanho:
 cada tamanho de ícone usa o maior número inteiro de pixels da tela por pixel
 do mascote que cabe (1 de 16 a 24 px, 2 em 32 e 40 px, 3 em 48 px, 4 em 64 px,
 e assim por diante), sempre em pixels inteiros, em vez de um desenho só
-encolhido. O `.ico` tem 16, 20, 24, 32, 40, 48, 64, 96, 128 e 256 px, e o
+encolhido. No ícone sem quadrado, onde isso deixaria o mascote pequeno demais
+(20, 24 e 40 px), alguns pixels dele ganham um pixel da tela a mais, como uma
+ampliação "vizinho mais próximo", espelhados para ele continuar simétrico e
+nítido. O `.ico` tem 16, 20, 24, 32, 40, 48, 64, 96, 128 e 256 px, e o
 Windows escolhe o de cada lugar. No Windows, a janela do editor e do
 gerenciador de projetos usa o ícone do executável (`main/main.cpp`), não o
 `app_icon.png` de 128 px encolhido; o teste da barra de título confere que o
-ícone pequeno da janela é o desenho de 16 px do executável.
+ícone pequeno da janela é o desenho de 16 px do executável, que o ícone do
+executável é o `erethea.ico` com fundo transparente e que o Explorer mostra
+esse desenho.
 
 Para mudar o logo, mude o desenho (`MASCOT`, `FONT` e as cores) em
 `tools/make_branding.py` e rode:
