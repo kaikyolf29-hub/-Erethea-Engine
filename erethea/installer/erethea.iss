@@ -44,6 +44,9 @@ DefaultGroupName=Erethea Engine
 AllowNoIcons=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
 SetupIconFile=..\branding\erethea.ico
+; Ask Explorer to refresh its icons at the end, so an update shows the new
+; icon of erethea.exe on the shortcuts and the taskbar right away.
+ChangesAssociations=yes
 ; Wizard images for 100%, 150% and 200% screen scaling, made by
 ; erethea/tools/make_branding.py.
 WizardImageFile=..\branding\installer_large_164x314.bmp,..\branding\installer_large_328x628.bmp
