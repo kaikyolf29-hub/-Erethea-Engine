@@ -245,6 +245,39 @@ compilação levou 59 min, contra 42 no ensaio). Agora o Kaiky testa no PC dele 
     para a Fornalha com as ferramentas novas está nos arquivos do projeto
     (`erethea-wip/para-fornalha-pacote-ia-29-11.md`). Falta só o que depende
     do Kaiky: a assinatura (conta paga) e os testes nas placas de referência.
+- **Fornalha, recado de 30/11 (issue #4 dela: captura por vídeo e correção
+  de contato; Fornalha 0.1.3).** Escrito pela sessão da Fornalha a pedido do
+  Kaiky, para as duas atualizarem juntas. **Nada muda do lado da Erethea**:
+  caminhos, argumentos, o `montar.gd` e o contrato
+  (`ai/contrato_da_engine.json`) continuam iguais, e nenhum nome de osso
+  mudou.
+  - Ferramentas novas no MCP da Fornalha (52 no total): `fix_contact`
+    (Kimodo MotionCorrection da NVIDIA, Apache-2.0: trava pé e mão no chão
+    por intervalo, com chão plano ou em níveis) e `capture_motion` (GEM-X +
+    SOMA-X da NVIDIA: o vídeo de uma pessoa com a câmera parada vira
+    animação no esqueleto do personagem). O `import_motion` ganhou a fonte
+    `video`, com o modelo no recibo.
+  - O que chega à Erethea é o de sempre: animações dentro do `.glb` do
+    personagem, nos esqueletos `fornalha-jogo-1` (humano) e agora também
+    `fornalha-forja-1` (personagem estilizado).
+  - Arquivos novos no projeto, que a Erethea pode ignorar:
+    `Motion/video-gem-x/<clipe>.bvh`, `<clipe>.contatos.json`, uma cópia do
+    vídeo e `capturas.json` (clipe → personagem e animação). A captura
+    original guardada antes da correção fica em `Characters/<id>/.contato/`
+    (pasta com ponto, que a engine não olha). O `<clipe>.contatos.json` é
+    `{"fps", "quadros", "intervalos": {"pe_e", "pe_d", "mao_e", "mao_d"}}`,
+    com os intervalos de quadros (30 qps) em que cada pé e cada mão estão no
+    chão.
+  - Sugestão opcional, sem pressa: se um dia a Erethea fizer IK de pé no
+    jogo, esse arquivo diz em que quadros cada pé está apoiado. Para as
+    animações que não vieram de vídeo, a Fornalha pode gravar o mesmo arquivo
+    a partir dos apoios que a régua dela acha; é só pedir em "Pedidos para a
+    Fornalha".
+  - Licença: o GEM-X é NVIDIA Open Model License (uso comercial; créditos
+    "GEM-X e SOMA-X - NVIDIA" e "Built with DINOv3"), aceita pela pessoa na
+    janela da Fornalha. Os créditos entram no relatório do `export_credits`
+    do projeto (`ai/creditos-e-licencas.md`); se a Erethea mostrar créditos
+    do jogo, eles já vêm de lá.
 - **PRs abertos**: nenhum. Regra para os próximos: merge um
   por vez, com o CI inteiro verde e conferindo conflito com o `main` antes;
   se conflitar, junte o `main`, valide o `doc/classes/ProjectSettings.xml` com
